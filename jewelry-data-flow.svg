@@ -1,0 +1,677 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   viewBox="0 0 960 540"
+   width="960"
+   height="540"
+   font-family="Arial, 'Liberation Sans', Helvetica, sans-serif"
+   version="1.1"
+   id="svg399"
+   sodipodi:docname="jewelry-data-flow.svg"
+   inkscape:version="1.1.2 (0a00cf5339, 2022-02-04)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <sodipodi:namedview
+     id="namedview401"
+     pagecolor="#ffffff"
+     bordercolor="#666666"
+     borderopacity="1.0"
+     inkscape:pageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     showgrid="false"
+     inkscape:zoom="1.3037037"
+     inkscape:cx="479.78693"
+     inkscape:cy="392.72727"
+     inkscape:window-width="1870"
+     inkscape:window-height="913"
+     inkscape:window-x="50"
+     inkscape:window-y="27"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="svg399" />
+  <title
+     id="title222">Jewelry work unit — end-to-end data flow</title>
+  <desc
+     id="desc224">Client files are re-headered by the ImportSourceData Mule flow, prepared in Microsoft Access, exported as CSV with a sentinel file, loaded into Salesforce by the Jewelry combined load flow, and logged to an import log CSV.</desc>
+  <defs
+     id="defs229">
+    <marker
+       id="ah"
+       viewBox="0 0 10 10"
+       refX="8.5"
+       refY="5"
+       markerWidth="8"
+       markerHeight="8"
+       orient="auto-start-reverse">
+      <path
+         d="M1 1 L9 5 L1 9 z"
+         fill="#8A95A5"
+         id="path226" />
+    </marker>
+  </defs>
+  <rect
+     width="960"
+     height="540"
+     fill="#fff"
+     id="rect231" />
+  <rect
+     x="16"
+     y="14"
+     width="196"
+     height="490"
+     rx="10"
+     fill="#F3F6FA"
+     id="rect233" />
+  <text
+     x="30"
+     y="38"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     letter-spacing="1.2"
+     id="text235">CLIENT DELIVERY</text>
+  <rect
+     x="224"
+     y="14"
+     width="246"
+     height="490"
+     rx="10"
+     fill="#F3F6FA"
+     id="rect237" />
+  <text
+     x="238"
+     y="38"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     letter-spacing="1.2"
+     id="text239">DATA PREPARATION</text>
+  <rect
+     x="498"
+     y="14"
+     width="212"
+     height="490"
+     rx="10"
+     fill="#F3F6FA"
+     id="rect241" />
+  <text
+     x="512"
+     y="38"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     letter-spacing="1.2"
+     id="text243">INTEGRATION</text>
+  <rect
+     x="738"
+     y="14"
+     width="206"
+     height="490"
+     rx="10"
+     fill="#F3F6FA"
+     id="rect245" />
+  <text
+     x="752"
+     y="38"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     letter-spacing="1.2"
+     id="text247">TARGET</text>
+  <rect
+     x="30.166479"
+     y="70.166481"
+     width="167.66704"
+     height="137.35349"
+     rx="7.9841447"
+     fill="#ffffff"
+     stroke="#8a95a5"
+     stroke-width="1.2"
+     id="rect249" />
+  <text
+     x="44"
+     y="94"
+     font-size="12px"
+     font-weight="700"
+     fill="#1b2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text251">laborstd.unl</text>
+  <text
+     x="44"
+     y="112"
+     font-size="12px"
+     font-weight="700"
+     fill="#1b2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text253">his_lab.unl</text>
+  <text
+     x="41.707901"
+     y="190.23015"
+     font-size="10.5px"
+     font-weight="400"
+     fill="#5b6675"
+     text-anchor="start"
+     id="text255">pipe-delimited · no header row</text>
+  <circle
+     cx="30"
+     cy="70"
+     r="11"
+     fill="#1F3B63"
+     id="circle257" />
+  <text
+     x="30"
+     y="74.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text259">1</text>
+  <text
+     x="43.235973"
+     y="130.62085"
+     font-size="12px"
+     font-weight="700"
+     fill="#1b2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text263">labor_ar.unl</text>
+  <text
+     x="43.235973"
+     y="148.62085"
+     font-size="12px"
+     font-weight="700"
+     fill="#1b2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text265">hislaborar.unl</text>
+  <rect
+     x="240"
+     y="70"
+     width="214"
+     height="84"
+     rx="8"
+     fill="#E4ECF7"
+     stroke="#1F3B63"
+     stroke-width="1.6"
+     id="rect273" />
+  <text
+     x="254"
+     y="94"
+     font-size="13.5"
+     font-weight="700"
+     fill="#1F3B63"
+     text-anchor="start"
+     id="text275">ImportSourceData</text>
+  <text
+     x="254"
+     y="112"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text277">Mule flow</text>
+  <text
+     x="254"
+     y="128"
+     font-size="10.5px"
+     font-weight="400"
+     fill="#1b2330"
+     text-anchor="start"
+     id="text279">Adds headers, sets SourceFileType,</text>
+  <text
+     x="254"
+     y="142"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text281">combines Current + Historical</text>
+  <circle
+     cx="240"
+     cy="70"
+     r="11"
+     fill="#1F3B63"
+     id="circle283" />
+  <text
+     x="240"
+     y="74.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text285">2</text>
+  <rect
+     x="240"
+     y="214"
+     width="214"
+     height="242"
+     rx="8"
+     fill="#FBEFEF"
+     stroke="#A33B3B"
+     stroke-width="1.6"
+     id="rect287" />
+  <text
+     x="254"
+     y="240"
+     font-size="13.5"
+     font-weight="700"
+     fill="#A33B3B"
+     text-anchor="start"
+     id="text289">Microsoft Access</text>
+  <text
+     x="254"
+     y="256"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text291">Jewelry database</text>
+  <text
+     x="254"
+     y="282"
+     font-size="10.5px"
+     font-weight="400"
+     fill="#1b2330"
+     text-anchor="start"
+     id="text293">Staging (_raw) tables →final tables</text>
+  <text
+     x="254"
+     y="320"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text297">LaborStd · LaborAR</text>
+  <text
+     x="254"
+     y="336"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text299">Current + Historical rows</text>
+  <text
+     x="254"
+     y="358"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text301">ExportCandidates table</text>
+  <text
+     x="254"
+     y="374"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text303">IsExported flag scopes the run</text>
+  <circle
+     cx="240"
+     cy="214"
+     r="11"
+     fill="#1F3B63"
+     id="circle305" />
+  <text
+     x="240"
+     y="218.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text307">3</text>
+  <rect
+     x="514"
+     y="214"
+     width="184"
+     height="134"
+     rx="8"
+     fill="#FFFFFF"
+     stroke="#8A95A5"
+     stroke-width="1.2"
+     id="rect309" />
+  <circle
+     cx="514"
+     cy="214"
+     r="11"
+     fill="#1F3B63"
+     id="circle311" />
+  <text
+     x="514"
+     y="218.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text313">4</text>
+  <text
+     x="528"
+     y="238"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text315">Access export</text>
+  <text
+     x="528"
+     y="262"
+     font-size="12"
+     font-weight="700"
+     fill="#1B2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text317">LaborStd.csv</text>
+  <text
+     x="528"
+     y="282"
+     font-size="12"
+     font-weight="700"
+     fill="#1B2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text319">LaborAR.csv</text>
+  <line
+     x1="528"
+     y1="292"
+     x2="684"
+     y2="292"
+     stroke="#D5DBE4"
+     stroke-width="1"
+     id="line321" />
+  <text
+     x="528"
+     y="312"
+     font-size="12"
+     font-weight="700"
+     fill="#1F3B63"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text323">LoadReadyFlag.csv</text>
+  <text
+     x="528"
+     y="328"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="start"
+     font-style="italic"
+     id="text325">sentinel · written last</text>
+  <rect
+     x="514"
+     y="70"
+     width="184"
+     height="108"
+     rx="8"
+     fill="#E4ECF7"
+     stroke="#1F3B63"
+     stroke-width="1.6"
+     id="rect327" />
+  <text
+     x="528"
+     y="94"
+     font-size="13.5"
+     font-weight="700"
+     fill="#1F3B63"
+     text-anchor="start"
+     id="text329">Jewelry combined</text>
+  <text
+     x="528"
+     y="110"
+     font-size="13.5"
+     font-weight="700"
+     fill="#1F3B63"
+     text-anchor="start"
+     id="text331">load flow</text>
+  <text
+     x="528"
+     y="128"
+     font-size="10.5"
+     font-weight="700"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text333">Anypoint Studio · Mule 4</text>
+  <text
+     x="528"
+     y="146"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text335">Polls for the sentinel file,</text>
+  <text
+     x="528"
+     y="160"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text337">then loads row by row</text>
+  <circle
+     cx="514"
+     cy="70"
+     r="11"
+     fill="#1F3B63"
+     id="circle339" />
+  <text
+     x="514"
+     y="74.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text341">5</text>
+  <rect
+     x="754"
+     y="70"
+     width="174"
+     height="108"
+     rx="8"
+     fill="#E8F3FB"
+     stroke="#0B6FB0"
+     stroke-width="1.6"
+     id="rect343" />
+  <text
+     x="768"
+     y="94"
+     font-size="13.5"
+     font-weight="700"
+     fill="#0B6FB0"
+     text-anchor="start"
+     id="text345">Salesforce</text>
+  <text
+     x="768"
+     y="128"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text349">14 object types:</text>
+  <text
+     x="768"
+     y="143"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text351">Account → Location →</text>
+  <text
+     x="768"
+     y="157"
+     font-size="10.5"
+     font-weight="400"
+     fill="#1B2330"
+     text-anchor="start"
+     id="text353">Application → Invoices</text>
+  <circle
+     cx="754"
+     cy="70"
+     r="11"
+     fill="#1F3B63"
+     id="circle355" />
+  <text
+     x="754"
+     y="74.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text357">6</text>
+  <rect
+     x="754"
+     y="214"
+     width="174"
+     height="84"
+     rx="8"
+     fill="#FFFFFF"
+     stroke="#8A95A5"
+     stroke-width="1.2"
+     id="rect359" />
+  <text
+     x="768"
+     y="238"
+     font-size="12"
+     font-weight="700"
+     fill="#1B2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text361">import_log_</text>
+  <text
+     x="768"
+     y="254"
+     font-size="12"
+     font-weight="700"
+     fill="#1B2330"
+     text-anchor="start"
+     font-family="Consolas, 'DejaVu Sans Mono', monospace"
+     id="text363">‹timestamp›.csv</text>
+  <text
+     x="768"
+     y="276"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text365">per-record outcome</text>
+  <circle
+     cx="754"
+     cy="214"
+     r="11"
+     fill="#1F3B63"
+     id="circle367" />
+  <text
+     x="754"
+     y="218.2"
+     font-size="12"
+     font-weight="700"
+     fill="#fff"
+     text-anchor="middle"
+     id="text369">7</text>
+  <path
+     d="M198 112 H236"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path371" />
+  <path
+     d="M347 154 V210"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path373" />
+  <text
+     x="357"
+     y="186"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="start"
+     font-style="italic"
+     id="text375">LaborStd_raw.csv</text>
+  <path
+     d="M454 300 H510"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path381" />
+  <text
+     x="482"
+     y="276"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="middle"
+     font-style="italic"
+     id="text383">Form1</text>
+  <text
+     x="482"
+     y="289"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="middle"
+     font-style="italic"
+     id="text385">Exports</text>
+  <path
+     d="M606 214 V182"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path387" />
+  <text
+     x="614"
+     y="200"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="start"
+     font-style="italic"
+     id="text389">triggers</text>
+  <path
+     d="M698 106 H750"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path391" />
+  <text
+     x="724"
+     y="98"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="middle"
+     font-style="italic"
+     id="text393">Create</text>
+  <path
+     d="M698 160 H726 V256 H750"
+     fill="none"
+     stroke="#8A95A5"
+     stroke-width="1.8"
+     stroke-linejoin="round"
+     marker-end="url(#ah)"
+     id="path395" />
+  <text
+     x="30"
+     y="526"
+     font-size="10.5"
+     font-weight="400"
+     fill="#5B6675"
+     text-anchor="start"
+     id="text397">Steps 1–4 are data preparation, run from the Jewelry Access database. Steps 5–7 are the Mule load and its audit output.</text>
+</svg>

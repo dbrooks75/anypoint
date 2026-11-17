@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 560" width="960" height="560" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+<title>Petroleum work unit — end-to-end data flow</title>
+<desc>Client Mercantile and truck files are re-headered (manually for MercStd/MercAR, by a Mule flow for the truck files), prepared in Access, exported as CSV with a sentinel file, loaded into Salesforce by the Petroleum load flow, and logged to an import log CSV.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#8A95A5"/></marker></defs>
+<rect width="960" height="560" fill="#fff"/>
+<rect x="16" y="14" width="196" height="520" rx="10" fill="#F3F6FA"/>
+<text x="30" y="38" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" letter-spacing="1.2">CLIENT DELIVERY</text>
+<rect x="224" y="14" width="246" height="520" rx="10" fill="#F3F6FA"/>
+<text x="238" y="38" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" letter-spacing="1.2">DATA PREPARATION</text>
+<rect x="482" y="14" width="244" height="520" rx="10" fill="#F3F6FA"/>
+<text x="496" y="38" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" letter-spacing="1.2">INTEGRATION</text>
+<rect x="738" y="14" width="206" height="520" rx="10" fill="#F3F6FA"/>
+<text x="752" y="38" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" letter-spacing="1.2">TARGET</text>
+<rect x="30" y="70" width="168" height="96" rx="8" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.2"/>
+<text x="44" y="94" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">MercStd · MercAR</text>
+<text x="44" y="112" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">MercStdHis · MercARHis</text>
+<text x="44" y="136" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >Mercantile / Petroleum</text>
+<text x="44" y="151" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >.unl · pipe-delimited · no header</text>
+<circle cx="30" cy="70" r="11" fill="#1F3B63"/>
+<text x="30" y="74.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >1</text>
+<rect x="30" y="372" width="168" height="84" rx="8" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.2"/>
+<text x="44" y="396" font-size="12" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">trucks_reg.unl</text>
+<text x="44" y="414" font-size="12" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">hitrucks.unl</text>
+<text x="44" y="437" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >raw · 285 columns · no header</text>
+<circle cx="30" cy="372" r="11" fill="#1F3B63"/>
+<text x="30" y="376.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >1</text>
+<rect x="240" y="70" width="214" height="96" rx="8" fill="#EAF5EE" stroke="#2F7D4F" stroke-width="1.6"/>
+<text x="254" y="94" font-size="13.5" font-weight="700" fill="#2F7D4F" text-anchor="start" >Excel (manual)</text>
+<text x="254" y="112" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Re-header each table</text>
+<text x="254" y="127" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Add SourceFileType by hand:</text>
+<text x="254" y="142" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Current or Historical</text>
+<circle cx="240" cy="70" r="11" fill="#1F3B63"/>
+<text x="240" y="74.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >2</text>
+<rect x="240" y="214" width="214" height="130" rx="8" fill="#FBEFEF" stroke="#A33B3B" stroke-width="1.6"/>
+<text x="254" y="240" font-size="13.5" font-weight="700" fill="#A33B3B" text-anchor="start" >Microsoft Access</text>
+<text x="254" y="256" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" >Petroleum database</text>
+<text x="254" y="278" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >MercStd · MercAR</text>
+<text x="254" y="293" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Current + Historical merge: TODO</text>
+<text x="254" y="315" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >ExportCandidates · IsExported</text>
+<circle cx="240" cy="214" r="11" fill="#1F3B63"/>
+<text x="240" y="218.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >3</text>
+<rect x="240" y="372" width="214" height="84" rx="8" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.6" stroke-dasharray="6 4"/>
+<text x="254" y="396" font-size="13.5" font-weight="700" fill="#1F3B63" text-anchor="start" >Trucks split flow</text>
+<text x="254" y="412" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" >Mule · in progress</text>
+<text x="254" y="430" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Renames columns, splits slots</text>
+<text x="254" y="444" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >1–39 / 40–56 into 01 and 02</text>
+<circle cx="240" cy="372" r="11" fill="#1F3B63"/>
+<text x="240" y="376.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >2</text>
+<rect x="498" y="214" width="212" height="176" rx="8" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.2"/>
+<circle cx="498" cy="214" r="11" fill="#1F3B63"/>
+<text x="498" y="218.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >4</text>
+<text x="512" y="238" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" >Export to C:\data\</text>
+<text x="512" y="260" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">MercStd.csv</text>
+<text x="512" y="279" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">MercAR.csv</text>
+<text x="512" y="298" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">TrucksReg01.csv · 02.csv</text>
+<text x="512" y="317" font-size="11" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">TrucksHis01.csv · 02.csv</text>
+<line x1="512" y1="342" x2="696" y2="342" stroke="#D5DBE4" stroke-width="1"/>
+<text x="512" y="361" font-size="10.5" font-weight="700" fill="#1F3B63" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">LoadReadyFlagPetroleum.csv</text>
+<text x="512" y="376" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">sentinel · written last</text>
+<rect x="498" y="70" width="212" height="108" rx="8" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.6"/>
+<text x="512" y="94" font-size="13.5" font-weight="700" fill="#1F3B63" text-anchor="start" >Petroleum load flow</text>
+<text x="512" y="112" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" >Anypoint Studio · Mule 4</text>
+<text x="512" y="130" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Polls for the sentinel file,</text>
+<text x="512" y="144" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >then loads row by row</text>
+<circle cx="498" cy="70" r="11" fill="#1F3B63"/>
+<text x="498" y="74.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >5</text>
+<rect x="754" y="70" width="174" height="108" rx="8" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.6"/>
+<text x="768" y="94" font-size="13.5" font-weight="700" fill="#0B6FB0" text-anchor="start" >Salesforce</text>
+<text x="768" y="110" font-size="10.5" font-weight="700" fill="#5B6675" text-anchor="start" >ridlt--dp04</text>
+<text x="768" y="128" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >16 object types:</text>
+<text x="768" y="143" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Account → Location →</text>
+<text x="768" y="157" font-size="10.5" font-weight="400" fill="#1B2330" text-anchor="start" >Application → Invoices</text>
+<circle cx="754" cy="70" r="11" fill="#1F3B63"/>
+<text x="754" y="74.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >6</text>
+<rect x="754" y="214" width="174" height="84" rx="8" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.2"/>
+<text x="768" y="238" font-size="12" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">import_log_</text>
+<text x="768" y="254" font-size="12" font-weight="700" fill="#1B2330" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">‹timestamp›.csv</text>
+<text x="768" y="276" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >per-record outcome</text>
+<circle cx="754" cy="214" r="11" fill="#1F3B63"/>
+<text x="754" y="218.2" font-size="12" font-weight="700" fill="#fff" text-anchor="middle" >7</text>
+<path d="M198 118 H236" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M347 166 V210" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="357" y="194" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">.csv</text>
+<path d="M198 414 H236" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<path d="M454 300 H494" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="474" y="276" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="middle" font-style="italic">Form1</text>
+<text x="474" y="289" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="middle" font-style="italic">Exports</text>
+<path d="M454 414 H604 V394" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="529" y="406" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="middle" font-style="italic">four CSVs</text>
+<path d="M604 214 V182" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="612" y="200" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">triggers</text>
+<path d="M710 106 H750" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="730" y="98" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="middle" font-style="italic">Create</text>
+<path d="M710 160 H730 V256 H750" fill="none" stroke="#8A95A5" stroke-width="1.8" stroke-linejoin="round" marker-end="url(#ah)"/>
+<text x="30" y="550" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >Steps 1–4 are data preparation. Steps 5–7 are the Mule load and its audit output. Dashed box: designed, not confirmed built.</text>
+</svg>

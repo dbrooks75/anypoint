@@ -1,0 +1,150 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 972" width="800" height="972" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+<title>Jewelry load flow — per-record processing</title>
+<desc>For each LaborStd row: create Account and Account Status; then, if the Account succeeded, create Locations, Addresses and Party Addresses, resolve Contacts, resolve assessment answers, and create the Business License Application with its gated Business License, Assessment and Assessment Question Responses. After the loop: write the job-number register, load invoices and the cutover invoice, write the import log and archive the source files.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#8A95A5"/></marker></defs>
+<rect width="800" height="972" fill="#fff"/>
+<rect x="20" y="14" width="26" height="14" rx="4" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="54" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >Salesforce write / query</text>
+<rect x="214.39999999999998" y="14" width="26" height="14" rx="4" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="248.39999999999998" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >Sub-flow or transform</text>
+<rect x="392.0" y="14" width="26" height="14" rx="4" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="426.0" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >File or log step</text>
+<rect x="541.6" y="14" width="26" height="14" rx="7" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="575.6" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" >Gate (Choice)</text>
+<rect x="16" y="44" width="768" height="784" rx="12" fill="#FFFFFF" stroke="#1F3B63" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="34" y="66" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start" letter-spacing="1.2">FOR EACH ROW</text>
+<text x="138" y="66" font-size="11" font-weight="400" fill="#5B6675" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">vars.laborStdRows</text>
+<rect x="36" y="82" width="200" height="30" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="136.0" y="101.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle" >Set Variable: row = payload</text>
+<path d="M236 97 H254" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="254" y="85.0" width="210" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="359.0" y="101" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >jobno matches /^CS-.+/</text>
+<text x="480" y="101" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">defensive re-check — otherwise skip the row</text>
+<path d="M60 112 V128" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="128" width="728" height="84" rx="8" fill="#F4F7FB" stroke="#B9C6DA" stroke-width="1.2"/>
+<text x="52" y="148" font-size="12.5" font-weight="700" fill="#1F3B63" text-anchor="start" >AddAccount</text>
+<rect x="52" y="162" width="200" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="152.0" y="180.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Account</text>
+<text x="152.0" y="193.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >sets accountId</text>
+<path d="M252 182 H270" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="270" y="170.0" width="140" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="340.0" y="186" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >accountId ≠ null</text>
+<path d="M410 182 H428" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="428" y="162" width="240" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="548.0" y="180.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Account_Status__c</text>
+<text x="548.0" y="193.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >oldest deposit_date (§6.2)</text>
+<path d="M60 212 V228" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="228" width="728" height="586" rx="10" fill="#FFFDF8" stroke="#B7791F" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text x="52" y="248" font-size="10.5" font-weight="700" fill="#7A4E0E" text-anchor="start" letter-spacing="1">OUTER GATE</text>
+<rect x="136" y="232.0" width="140" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="206.0" y="248" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >accountId ≠ null</text>
+<text x="290" y="248" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">otherwise the rest of the row is skipped</text>
+<rect x="52" y="264" width="696" height="104" rx="8" fill="#F4F7FB" stroke="#B9C6DA" stroke-width="1.2"/>
+<text x="68" y="284" font-size="12.5" font-weight="700" fill="#1F3B63" text-anchor="start" >AddLocationsAndAddresses</text>
+<rect x="68" y="298" width="138" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="137.0" y="316.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Location</text>
+<text x="137.0" y="329.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >1–2 records, one batch</text>
+<path d="M206 318 H218" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="218" y="306.0" width="108" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="272.0" y="322" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >locationId ≠ null</text>
+<path d="M326 318 H338" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="338" y="298" width="120" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="398.0" y="316.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Address__c</text>
+<text x="398.0" y="329.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >ParentId = Location</text>
+<path d="M458 318 H470" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="470" y="306.0" width="104" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="522.0" y="322" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >addressId ≠ null</text>
+<path d="M574 318 H586" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="586" y="298" width="146" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="659.0" y="322.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create PartyAddress__c</text>
+<text x="68" y="356" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Per Location. Mailing + Physical; an address that is only a PO Box yields Mailing only (§7.2).</text>
+<rect x="52" y="380" width="696" height="142" rx="8" fill="#F4F7FB" stroke="#B9C6DA" stroke-width="1.2"/>
+<text x="68" y="400" font-size="12.5" font-weight="700" fill="#1F3B63" text-anchor="start" >AddContacts</text>
+<text x="155.2" y="400" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">per candidate, 0–4 (§7.4)</text>
+<rect x="68" y="438" width="170" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="153.0" y="456.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Query Contact</text>
+<text x="153.0" y="469.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >by first + last name</text>
+<path d="M238 458 H260" stroke="#8A95A5" stroke-width="1.6" fill="none"/>
+<path d="M260 422 V494" stroke="#8A95A5" stroke-width="1.6" fill="none"/>
+<path d="M260 422 H282" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="282" y="410.0" width="92" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="328.0" y="426" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >1 match</text>
+<path d="M374 422 H390" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="390" y="407" width="250" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="515.0" y="426.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create AccountContactRelation</text>
+<path d="M260 458 H282" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="282" y="446.0" width="92" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="328.0" y="462" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >0 matches</text>
+<path d="M374 458 H390" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="390" y="443" width="250" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="515.0" y="462.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Contact</text>
+<path d="M260 494 H282" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="282" y="482.0" width="92" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="328.0" y="498" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >2+ matches</text>
+<path d="M374 494 H390" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="390" y="479" width="250" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="515.0" y="498.0" font-size="11" font-weight="700" fill="#1B2330" text-anchor="middle" >Log “Skipped - Ambiguous Match”</text>
+<rect x="52" y="534" width="696" height="60" rx="8" fill="#F4F7FB" stroke="#B9C6DA" stroke-width="1.2"/>
+<text x="68" y="554" font-size="12.5" font-weight="700" fill="#1F3B63" text-anchor="start" ></text>
+<rect x="68" y="546" width="300" height="36" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="218.0" y="562.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle" >transform-aqr-questions</text>
+<text x="218.0" y="575.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >sets vars.aqrQuestions</text>
+<text x="388" y="562" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Resolved once per row, before the application exists —</text>
+<text x="388" y="576" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">feeds Omni_JSON_Data__c and the response records (§7.8).</text>
+<rect x="52" y="606" width="696" height="194" rx="8" fill="#F4F7FB" stroke="#B9C6DA" stroke-width="1.2"/>
+<text x="68" y="626" font-size="12.5" font-weight="700" fill="#1F3B63" text-anchor="start" >AddBusinessLicenseApp</text>
+<rect x="68" y="640" width="250" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="193.0" y="658.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Business_License_Application__c</text>
+<text x="193.0" y="671.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >sets blaId</text>
+<path d="M318 660 H330" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="330" y="648.0" width="100" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="380.0" y="664" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >blaId ≠ null</text>
+<path d="M430 660 H442" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="442" y="640" width="208" height="40" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="546.0" y="658.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle" >Append to blaJobnoLog</text>
+<text x="546.0" y="671.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >register for invoices (§5.5)</text>
+<rect x="68" y="698.0" width="132" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="134.0" y="714" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >Status = Approved</text>
+<path d="M200 710 H212" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="212" y="690" width="190" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="307.0" y="708.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create BusinessLicense</text>
+<text x="307.0" y="721.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >sets businessLicenseId</text>
+<path d="M402 710 H414" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="414" y="698.0" width="148" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="488.0" y="714" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" >businessLicenseId ≠ null</text>
+<path d="M562 710 H574" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="574" y="690" width="122" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="635.0" y="708.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Update Application</text>
+<text x="635.0" y="721.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >LicensePermitNameId</text>
+<rect x="68" y="740" width="190" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="163.0" y="758.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Assessment</text>
+<text x="163.0" y="771.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >sets assessmentId</text>
+<path d="M258 760 H270" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="270" y="740" width="270" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="405.0" y="758.0" font-size="11" font-weight="700" fill="#0B6FB0" text-anchor="middle" >Create Assessment Question Response</text>
+<text x="405.0" y="771.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >7 records, one batch</text>
+<text x="556" y="757" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Assessment and responses are created</text>
+<text x="556" y="771" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">even when the application is Draft.</text>
+<path d="M40 828 V850" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<text x="56" y="862" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start" letter-spacing="1.2">AFTER THE LOOP</text>
+<rect x="16" y="874" width="130" height="44" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="81.0" y="894.0" font-size="11" font-weight="700" fill="#1B2330" text-anchor="middle" >File Write</text>
+<text x="81.0" y="907.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >bla_jobno_map.csv</text>
+<path d="M146 896 H168" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="168" y="874" width="130" height="44" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="233.0" y="894.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle" >AddInvoices</text>
+<text x="233.0" y="907.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >one pass over LaborAR (§8)</text>
+<path d="M298 896 H320" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="320" y="874" width="138" height="44" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="389.0" y="894.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle" >AddSentInvoice</text>
+<text x="389.0" y="907.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >cutover invoice (§9)</text>
+<path d="M458 896 H480" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="480" y="874" width="160" height="44" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="560.0" y="894.0" font-size="11" font-weight="700" fill="#1B2330" text-anchor="middle" >File Write</text>
+<text x="560.0" y="907.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >import_log_‹timestamp›.csv</text>
+<path d="M640 896 H662" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="662" y="874" width="120" height="44" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="722.0" y="894.0" font-size="11" font-weight="700" fill="#1B2330" text-anchor="middle" >File Move ×2</text>
+<text x="722.0" y="907.0" font-size="9.5" font-weight="400" fill="#5B6675" text-anchor="middle" >→ processed\</text>
+<text x="16" y="952" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Every Salesforce write above is followed by a result-extraction step that appends to vars.logEntries (§12.2).</text>
+</svg>

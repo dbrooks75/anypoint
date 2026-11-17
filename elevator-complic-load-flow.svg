@@ -1,0 +1,185 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 1202" width="920" height="1202" font-family="Arial, 'Liberation Sans', Helvetica, sans-serif">
+<title>Elevator CompLic load flow</title>
+<desc>ElevatorFlowCompLic as built so far: initialize lookups, read comp_lic, company and payment CSVs, then for each active comp_lic row create the Account and Account Status, match the company row, create Locations, Addresses, Party Addresses and the Contact, then the Business License Application. Cleanup writes the import log and archives the source files; the error handler logs the stop and skips archiving.</desc>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M1 1 L9 5 L1 9 z" fill="#8A95A5"/></marker></defs>
+<rect width="920" height="1202" fill="#fff"/>
+<rect x="20" y="14" width="26" height="14" rx="4" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="54" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start">Salesforce write / query</text>
+<rect x="222" y="14" width="26" height="14" rx="4" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="256" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start">Sub-flow step</text>
+<rect x="358" y="14" width="26" height="14" rx="4" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="392" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start">File or log step</text>
+<rect x="512" y="14" width="26" height="14" rx="7" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="546" y="25" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start">Gate (Choice)</text>
+<rect x="646" y="13" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="678.0" y="24.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="718" y="13" width="66" height="16" rx="8" fill="#FDEBDC" stroke="#C05621" stroke-width="1"/>
+<text x="751.0" y="24.5" font-size="9.5" font-weight="700" fill="#C05621" text-anchor="middle">not tested</text>
+<text x="20" y="58" font-size="15" font-weight="700" fill="#1F3B63" text-anchor="start">ElevatorFlowCompLic</text>
+<text x="190" y="58" font-size="11" font-weight="400" fill="#5B6675" text-anchor="start">one flow file per Account source — this one creates Accounts from comp_lic</text>
+<rect x="20" y="74" width="300" height="40" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="170.0" y="91.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">On New or Updated File</text>
+<text x="170.0" y="105.0" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">C:\data\LoadReadyFlagCompLic.csv</text>
+<path d="M320 94 L350 94" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="350" y="74" width="220" height="40" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="460.0" y="91.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">Logger</text>
+<text x="460.0" y="105.0" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">"process starting"</text>
+<text x="590" y="98" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">sentinel only — content not read</text>
+<text x="20" y="134" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">INITIALIZE</text>
+<text x="106.0" y="134" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">(Salesforce queries → variables)</text>
+<rect x="20" y="144" width="284" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="162.0" y="161.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">InitAccountRecordTypeElevator</text>
+<text x="162.0" y="175.0" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">vars.accountRecordTypeId</text>
+<rect x="232" y="136" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="264.0" y="147.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="318" y="144" width="284" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="460.0" y="161.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">InitOwnerIdElevator</text>
+<text x="460.0" y="175.0" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">vars.ownerId</text>
+<rect x="530" y="136" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="562.0" y="147.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="616" y="144" width="284" height="40" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="758.0" y="161.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">InitLicenseTypeElevatorCompLic</text>
+<text x="758.0" y="175.0" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">vars.licenseTypeId</text>
+<rect x="828" y="136" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="860.0" y="147.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<text x="20" y="210" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">READ SOURCE FILES</text>
+<text x="159.2" y="210" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">(MIME application/csv, header=true)</text>
+<rect x="20" y="220" width="284" height="58" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="162.0" y="238" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">File Read comp_lic.csv</text>
+<text x="162.0" y="254" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">→ vars.compLicRows</text>
+<text x="162.0" y="267" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">(Java list — For Each source)</text>
+<rect x="232" y="212" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="264.0" y="223.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="318" y="220" width="284" height="58" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="460.0" y="238" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">File Read company.csv</text>
+<text x="460.0" y="254" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">→ group by recnumb + SourceFileType</text>
+<text x="460.0" y="267" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">→ vars.companyByKey</text>
+<rect x="530" y="212" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="562.0" y="223.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="616" y="220" width="284" height="58" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="758.0" y="238" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">File Read payment.csv</text>
+<text x="758.0" y="254" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">→ vars.paymentRows → group by</text>
+<text x="758.0" y="267" font-size="10" font-weight="400" fill="#5B6675" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">recnumb + SourceFileType → paymentsByKey</text>
+<rect x="828" y="212" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="860.0" y="223.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="16" y="312" width="888" height="642" rx="12" fill="#FFFFFF" stroke="#1F3B63" stroke-width="1.6" stroke-dasharray="7 5"/>
+<text x="34" y="334" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">FOR EACH ROW</text>
+<text x="138" y="334" font-size="11" font-weight="400" fill="#5B6675" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">vars.compLicRows</text>
+<rect x="36" y="348" width="300" height="30" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="186.0" y="367.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle">Set Variable: row = payload, accountId = null</text>
+<path d="M60 378 L60 394" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="394" width="200" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="136.0" y="410" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">status == "A"</text>
+<text x="250" y="410" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">otherwise log "Skipped - Status Not A" (A = Active, I = Inactive)</text>
+<path d="M60 418 L60 434" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="434" width="848" height="66" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="48" y="452" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">AddAccountElevatorCompLic</text>
+<rect x="808" y="440" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="840.0" y="451.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="52" y="462" width="150" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="127.0" y="481.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">Account</text>
+<path d="M202 477 L222 477" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="222" y="465" width="170" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="307.0" y="481" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">accountId != null</text>
+<path d="M392 477 L412 477" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="412" y="462" width="170" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="497.0" y="481.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">Account_Status__c</text>
+<text x="598" y="481" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Status "Active", date_first_issued</text>
+<path d="M60 500 L60 516" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="516" width="200" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="136.0" y="532" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">accountId != null</text>
+<text x="250" y="532" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">otherwise skip the rest of the row (Account failed)</text>
+<path d="M60 540 L60 556" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="556" width="848" height="66" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="48" y="574" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">ElevatorMatchCompanyCompLic</text>
+<rect x="808" y="562" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="840.0" y="573.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="52" y="584" width="210" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="157.0" y="603.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">look up vars.companyByKey</text>
+<path d="M262 599 L282 599" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="282" y="587" width="150" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="357.0" y="603" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">exactly 1 match</text>
+<path d="M432 599 L452 599" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="452" y="584" width="130" height="30" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="517.0" y="603.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle">vars.company</text>
+<text x="598" y="603" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">0 or 2+ matches → log "Company Match" skip</text>
+<path d="M60 622 L60 638" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="638" width="200" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="136.0" y="654" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">company != null</text>
+<text x="250" y="654" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">otherwise skip Locations and Contact (already logged)</text>
+<path d="M60 662 L60 678" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="678" width="470" height="104" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="48" y="696" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">AddLocationsAndAddressesElevatorCompLic</text>
+<rect x="430" y="684" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="462.0" y="695.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="50" y="708" width="120" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="110.0" y="727.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">Location</text>
+<path d="M170 723 L186 723" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="186" y="708" width="120" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="246.0" y="727.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">Address__c</text>
+<path d="M306 723 L322 723" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="322" y="708" width="170" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="407.0" y="727.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">PartyAddress__c</text>
+<text x="50" y="758" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Mailing always; Physical too unless the only line is a PO Box</text>
+<text x="50" y="772" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">address from the matched company row</text>
+<rect x="520" y="678" width="364" height="104" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="532" y="696" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">AddContactElevatorCompLic</text>
+<rect x="808" y="684" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="840.0" y="695.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="534" y="711" width="150" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="609.0" y="727" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">respparty != ""</text>
+<path d="M684 723 L700 723" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="700" y="708" width="146" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="773.0" y="727.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">Contact</text>
+<text x="534" y="758" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Title "Elevator Service"; no dedupe</text>
+<text x="534" y="772" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">TitleType left out (field permission open)</text>
+<path d="M60 782 L60 798" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="798" width="848" height="82" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="48" y="816" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">AddBLAElevatorCompLic</text>
+<rect x="808" y="804" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="840.0" y="815.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="52" y="826" width="210" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="157.0" y="845.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">look up vars.paymentsByKey</text>
+<path d="M262 841 L282 841" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="282" y="826" width="240" height="30" rx="6" fill="#E8F3FB" stroke="#0B6FB0" stroke-width="1.4"/>
+<text x="402.0" y="845.0" font-size="11" font-weight="700" fill="#0B4F80" text-anchor="middle">BusinessLicenseApplication</text>
+<text x="538" y="838" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Historical → Approved; Current → Approved</text>
+<text x="538" y="852" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">with a 2026 payment, else Draft</text>
+<text x="52" y="874" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">runs after the company Choice, not inside it — Site address blank without a company match</text>
+<path d="M60 880 L60 896" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="36" y="896" width="848" height="40" rx="10" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.3" stroke-dasharray="6 4"/>
+<text x="48" y="914" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start"></text>
+<text x="52" y="921" font-size="11" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">Next: Business License → Assessment → Assessment Question Response; LicensePermitNameId update</text>
+<path d="M60 954 L60 972" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<text x="20" y="984" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">AFTER THE LOOP</text>
+<rect x="20" y="994" width="880" height="66" rx="10" fill="#F7F9FC" stroke="#B8C4D6" stroke-width="1.3"/>
+<text x="32" y="1012" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">CleanupElevatorCompLic</text>
+<rect x="824" y="1000" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="856.0" y="1011.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="36" y="1022" width="270" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="171.0" y="1041.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">File Write import_log_elevator_complic_*.csv</text>
+<path d="M306 1037 L322 1037" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="322" y="1025" width="210" height="24" rx="12" fill="#FDF6E7" stroke="#B7791F" stroke-width="1.3"/>
+<text x="427.0" y="1041" font-size="10.5" font-weight="600" fill="#7A4E0E" text-anchor="middle" font-family="Consolas, 'DejaVu Sans Mono', monospace">not vars.flowStopped</text>
+<path d="M532 1037 L548 1037" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="548" y="1022" width="336" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="716.0" y="1041.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">Move comp_lic / company / payment → processed\</text>
+<text x="20" y="1086" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="start">ERROR HANDLER</text>
+<text x="128.8" y="1086" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-family="Consolas, 'DejaVu Sans Mono', monospace">(flow level)</text>
+<rect x="20" y="1096" width="880" height="66" rx="10" fill="#FFF5F5" stroke="#C53030" stroke-width="1.3"/>
+<text x="32" y="1114" font-size="11" font-weight="700" fill="#9B2C2C" text-anchor="start">On Error Continue (ANY)</text>
+<rect x="824" y="1102" width="64" height="16" rx="8" fill="#E6F4EA" stroke="#2F855A" stroke-width="1"/>
+<text x="856.0" y="1113.5" font-size="9.5" font-weight="700" fill="#2F855A" text-anchor="middle">confirmed</text>
+<rect x="36" y="1124" width="250" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="161.0" y="1143.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">log "Failed - Flow Stopped"</text>
+<path d="M286 1139 L302 1139" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="302" y="1124" width="120" height="30" rx="6" fill="#FFFFFF" stroke="#8A95A5" stroke-width="1.4"/>
+<text x="362.0" y="1143.0" font-size="11" font-weight="700" fill="#2D3748" text-anchor="middle">Logger ERROR</text>
+<path d="M422 1139 L438 1139" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="438" y="1124" width="180" height="30" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="528.0" y="1143.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle">flowStopped = true</text>
+<path d="M618 1139 L634 1139" stroke="#8A95A5" stroke-width="1.6" fill="none" marker-end="url(#ah)"/>
+<rect x="634" y="1124" width="250" height="30" rx="6" fill="#E4ECF7" stroke="#1F3B63" stroke-width="1.4"/>
+<text x="759.0" y="1143.0" font-size="11" font-weight="700" fill="#1F3B63" text-anchor="middle">CleanupElevatorCompLic</text>
+<text x="36" y="1176" font-size="10.5" font-weight="400" fill="#5B6675" text-anchor="start" font-style="italic">log is still written; source files stay in C:\data\ for investigation and rerun</text>
+</svg>
