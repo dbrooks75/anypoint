@@ -2,7 +2,7 @@
 import parseDate, stripDecimal from usermodules::Utils
 output application/java
 
-// One Invoice__c per payment.csv row (vars.paymentRow, set inside the AddInvoicesElevatorCompLic For Each).
+// One Invoice__c per payment.csv row (vars.paymentRow, set inside the AddInvoiceElevatorServiceCo For Each).
 // Salesforce Date fields: leave as DataWeave Date, not a String (section 3).
 var billOrPay = vars.paymentRow.bill_or_pay default ""
 var invoiceStatus =

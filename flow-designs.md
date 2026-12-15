@@ -499,12 +499,12 @@ Set Variable: logEntries = (vars.logEntries default []) ++ (vars.<thing>Results 
 })
 ```
 
-**Log key columns — `SourceKeyName` + `SourceKeyVal` (new convention, 2026-10-16; Elevator onward)**: for `ElevatorFlowCompLic` and every flow built after it, the log no longer has a `jobno` column. Each entry instead names the source key it used and that key's value:
+**Log key columns — `SourceKeyName` + `SourceKeyVal` (new convention, 2026-10-16; Elevator onward)**: for `ElevatorServiceCompanyFlow` and every flow built after it, the log no longer has a `jobno` column. Each entry instead names the source key it used and that key's value:
 ```
 SourceKeyName: "co_license_no",          // literal source column name: "jobno", "co_license_no", "recnumb", ...
 SourceKeyVal: vars.row.co_license_no,     // that column's value for this row
 ```
-Column order in the log CSV: `LogSeq, LoggedAt, SourceKeyName, SourceKeyVal, object, status, salesforce_id, error_code, error_message` (plus the `SandboxName`/`SFUserName`/`WorkUnit` columns appended at File Write). **`LogSeq` + `LoggedAt` (2026-10-17)**: every `logEntries` append also carries `LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"}` — the time that entry was logged, so each row has its own time. `LogSeq` (1, 2, 3, ...) is **not** stored on the entry; the Cleanup File Write numbers the entries as it writes them (`output application/csv quoteValues=true` script, see `CleanupElevatorCompLic`), and moves `LogSeq` and `LoggedAt` to the first two columns regardless of where `LoggedAt` sits in each append (`{LogSeq: i + 1, LoggedAt: e.LoggedAt} ++ (e - "LoggedAt") ++ {...}`), so every row has the same column order — the CSV writer takes its columns from the first row. An append that forgets `LoggedAt` still writes, just with a blank time. This makes it explicit which column a given value came from, since flows like Elevator key rows by different columns (`co_license_no`, `recnumb`, ...) rather than one shared `jobno`. Run-level entries not tied to a row (e.g. a caught flow error) use `null` for both. **Jewelry, Petroleum and BiWeeklyPayroll are unchanged** — their existing flows keep `jobno`/`licenseno`/`RID` in the first column, so the templates above still show `jobno`. (The Postgres `import_log` table isn't in use — the JDBC connector was never installed — so the log CSV is the only record; if that table is ever revived, its `jobno` column would need replacing with these two.)
+Column order in the log CSV: `LogSeq, LoggedAt, SourceKeyName, SourceKeyVal, object, status, salesforce_id, error_code, error_message` (plus the `SandboxName`/`SFUserName`/`WorkUnit` columns appended at File Write). **`LogSeq` + `LoggedAt` (2026-10-17)**: every `logEntries` append also carries `LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"}` — the time that entry was logged, so each row has its own time. `LogSeq` (1, 2, 3, ...) is **not** stored on the entry; the Cleanup File Write numbers the entries as it writes them (`output application/csv quoteValues=true` script, see `CleanupElevatorServiceCo`), and moves `LogSeq` and `LoggedAt` to the first two columns regardless of where `LoggedAt` sits in each append (`{LogSeq: i + 1, LoggedAt: e.LoggedAt} ++ (e - "LoggedAt") ++ {...}`), so every row has the same column order — the CSV writer takes its columns from the first row. An append that forgets `LoggedAt` still writes, just with a blank time. This makes it explicit which column a given value came from, since flows like Elevator key rows by different columns (`co_license_no`, `recnumb`, ...) rather than one shared `jobno`. Run-level entries not tied to a row (e.g. a caught flow error) use `null` for both. **Jewelry, Petroleum and BiWeeklyPayroll are unchanged** — their existing flows keep `jobno`/`licenseno`/`RID` in the first column, so the templates above still show `jobno`. (The Postgres `import_log` table isn't in use — the JDBC connector was never installed — so the log CSV is the only record; if that table is ever revived, its `jobno` column would need replacing with these two.)
 
 ### Dependency Rules (gate downstream Creates with a Choice on the parent's Id)
 - **BLA required for**: Business License, Assessment, Assessment Question Response, and (later) Invoice → Invoice Line/Payment. If BLA fails, skip all of these for that row.
@@ -2613,8 +2613,9 @@ Scope reopened by the user, who is now building the Elevator load flow object by
 | `BillingStateCode` | `company.state`, upper-cased | `upper(vars.company.state default "")` — matches the `BillingStateCode` convention all three other units converged on 2026-08-12 (no `stateNames` lookup). |
 | `BillingPostalCode` | `company.zip`, decimal-stripped and zero-padded | `padZip`, same defensive helper duplicated in every other work unit's Account transform — applied here even though `comp_lic.zip`'s Access-numeric-column risk hasn't been individually confirmed against real data (same "apply defensively, confirm empirically later" posture as the rest of this project). |
 | `Phone` | `company.phone` (from `comp_lic` until 2026-10-22); null with no company match | Passed straight through, no formatting. **New** — no other work unit's Account sets `Phone` (Jewelry/Petroleum/BiWeeklyPayroll have no company-level phone source column on their equivalent file; BiWeeklyPayroll's `CompanyTel` goes to the Company **Contact**, not Account). `comp_lic.phone` is a single column, unlike the two-part `area_code`+`telephone` pattern seen on some Contact phone fields elsewhere — nothing to concatenate here. |
+| `AccountNumber` | `comp_lic.recnumb` | Standard field, no `__c` (user, 2026-12-15). Taken from `comp_lic`, so it's set even with no company match. Passed straight through. `recnumb` alone can repeat across Current and Historical rows (the company match uses `recnumb` + `SourceFileType`); fine here since `AccountNumber` isn't unique in Salesforce. |
 | `Preferred_Method_of_Comm__c` | — | Hardcoded `"Mail"` — same as all three other work units. |
-| `Conversion_Identifier__c` | — | Hardcoded **`"R1.1 - Conversion"`** — **not** `"R1-Conversion"`, which is what Jewelry/Petroleum/BiWeeklyPayroll use. Confirmed deliberate (2026-10-06): Elevator gets its own conversion-identifier value, distinct from the other three work units' shared one. |
+| `Conversion_Identifier__c` | — | Hardcoded **`"R3-Conversion"`** (user, 2026-12-15; was `"R1.1 - Conversion"`). Deliberately different from the `"R1-Conversion"` that Jewelry/Petroleum/BiWeeklyPayroll use. |
 | `OwnerId` | — | `vars.ownerId`, same as every other pre-create transform project-wide. |
 
 `DBA_Name__c`, `Business_Entity_Type__c`, `Federal_Tax_ID__c`, `SicDesc` are not populated — `comp_lic` has no equivalent source columns (same "leave unset, not null" treatment Petroleum gives its own absent Account fields).
@@ -2628,22 +2629,32 @@ Run once at flow start, same `Business_Account` `DeveloperName` as the other thr
 
 **Not yet designed**: ~~the per-row `Set Variable: row = payload` / main `For Each` wiring~~ (designed 2026-10-14, see "Account Load Flow" below), any row-filter equivalent to Jewelry's `jobno`-prefix check or Petroleum's `licenseno`-validity check (comp_lic's `status` column may be relevant — not yet discussed), and what business-key field (`co_license_no`? `recnumb`?) will eventually key a Jewelry/Petroleum-style register once BLA is designed — deliberately not decided yet, since the cross-table join-key question is still open (see Open items below) and Account itself doesn't need one. **Not yet built/tested in Studio.**
 
-### Account Load Flow — `ElevatorFlowCompLic` (designed 2026-10-14, restructured 2026-10-15)
+### Account Load Flow — `ElevatorServiceCompanyFlow` (designed 2026-10-14, restructured 2026-10-15)
 
-Elevator will create Accounts from **more than one source table** — the first set from `comp_lic` (installer/maintenance companies, mapping above); elevator owners (`company`) later, design not finalized. **One Mule flow file per Account source**: this one is `ElevatorFlowCompLic`, and each later source gets its own flow file. (Supersedes the 2026-10-14 design of one main flow dispatching to per-type sub-flows by a trigger-file value — dropped since the other account types' design isn't settled.) Like the other work units, the main flow reads its source tables itself — `comp_lic.csv` now, more tables later as downstream objects are added — and runs the per-row `For Each`.
+**Folder layout (from the user, 2026-12-14)**: project files live in the laptop's Documents folder. Data going from Access to Salesforce uses its `Output Data` subfolder, written `<Output Data>` here, with one subfolder per area (`BiWeeklyPayroll`, `Jewelry`, etc.). Elevator has two, one per flow:
 
-**Trigger — `LoadReadyFlagCompLic.csv`**: sentinel only (content not read), same convention as `LoadReadyFlagPetroleum.csv`: Directory `C:\data\`, Min Size `1`, polling interval `10` seconds.
+| Folder | Holds |
+|---|---|
+| `<Output Data>\ElevatorServiceCompany\`, `<Output Data>\ElevatorDevice\` | That flow's source CSVs (trigger file assumed here too) |
+| `...\Logs\` under each | Import logs |
+| `...\Processed\` under each | Source CSVs moved by Cleanup |
+
+Both flows can use the name `company.csv` because each has its own folder. Older sections still show `C:\data\`.
+
+Elevator will create Accounts from **more than one source table** — the first set from `comp_lic` (installer/maintenance companies, mapping above); elevator owners (`company`) later, design not finalized. **One Mule flow file per Account source**: this one is `ElevatorServiceCompanyFlow`, and each later source gets its own flow file. (Supersedes the 2026-10-14 design of one main flow dispatching to per-type sub-flows by a trigger-file value — dropped since the other account types' design isn't settled.) Like the other work units, the main flow reads its source tables itself — `comp_lic.csv` now, more tables later as downstream objects are added — and runs the per-row `For Each`.
+
+**Trigger — `LoadReadyFlagCompLic.csv`**: sentinel only (content not read), same convention as `LoadReadyFlagPetroleum.csv`: Directory `<Output Data>\ElevatorServiceCompany\`, Min Size `1`, polling interval `10` seconds.
 
 **Flow Structure**:
 ```
-Flow: ElevatorFlowCompLic
-On New or Updated File (C:\data\, LoadReadyFlagCompLic.csv)
-  → Logger: "ElevatorFlowCompLic process starting"
+Flow: ElevatorServiceCompanyFlow
+On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagCompLic.csv)
+  → Logger: "ElevatorServiceCompanyFlow process starting"
   → Flow Reference: InitAccountRecordTypeElevator   (sets vars.accountRecordTypeId, see Account mapping above)
   → Flow Reference: InitOwnerIdElevator   (sets vars.ownerId, see below)
-  → Flow Reference: InitLicenseTypeElevatorCompLic   (sets vars.licenseTypeId, see BLA below)
+  → Flow Reference: InitLicenseTypeElevatorServiceCo   (sets vars.licenseTypeId, see BLA below)
   → Flow Reference: InitAssessmentQuestionVersionElevator   (sets vars.aqvMap, see AQR below)
-  → File Read: C:\data\comp_lic.csv (MIME Type tab: application/csv, header = true; separator/quote left
+  → File Read: <Output Data>\ElevatorServiceCompany\comp_lic.csv (MIME Type tab: application/csv, header = true; separator/quote left
     at defaults — the combine-export writes a normal comma-delimited, quoted CSV with a header row, unlike
     the raw .unl reads; path must match AddCompLicFiles' File Write, see Open items re: Elevator\ subfolder)
   → Set Variable: compLicRows = #[output application/java --- payload]
@@ -2652,11 +2663,11 @@ On New or Updated File (C:\data\, LoadReadyFlagCompLic.csv)
     vars.row.status as a list. Converting to a Java list here makes For Each iterate row by row. Other
     work units never hit this because a Transform Message with output application/java sits between
     their File Read and Set Variable.)
-  → File Read: C:\data\company.csv (same connector/MIME settings as comp_lic.csv; path must match
+  → File Read: <Output Data>\ElevatorServiceCompany\company.csv (same connector/MIME settings as comp_lic.csv; path must match
     AddCompanyFiles' File Write)
   → Transform Message (transform-company-lookup-elevator.dwl)   (groups company rows by recnumb + SourceFileType)
   → Set Variable: companyByKey = #[payload]
-  → File Read: C:\data\payment.csv (same connector/MIME settings as comp_lic.csv)
+  → File Read: <Output Data>\ElevatorServiceCompany\payment.csv (same connector/MIME settings as comp_lic.csv)
   → Set Variable: paymentRows = #[output application/java --- payload]   (Java list, same reason as compLicRows)
   → Logger: #["payment.csv rows read: " ++ (sizeOf(vars.paymentRows) as String)]
   → Transform Message (transform-payment-lookup-elevator.dwl)   (groups vars.paymentRows by recnumb + SourceFileType)
@@ -2666,9 +2677,9 @@ On New or Updated File (C:\data\, LoadReadyFlagCompLic.csv)
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
       → Choice
           When #[(vars.row.status default "") == "A"]:
-              → Flow Reference: ElevatorMatchCompanyCompLic   (sets vars.company, or logs the skip — see below;
+              → Flow Reference: MatchCompanyElevatorServiceCo   (sets vars.company, or logs the skip — see below;
                 moved ahead of the Account 2026-10-22 so the Account's Billing address can come from it)
-              → Flow Reference: AddAccountElevatorCompLic
+              → Flow Reference: AddAccountElevatorServiceCo
                   → Transform Message (transform-account-elevator-comp-lic.dwl)
                   → Salesforce Create Account (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
                     object: "Account"; sets accountId] (SourceKeyName: "co_license_no", SourceKeyVal: vars.row.co_license_no)
@@ -2682,13 +2693,13 @@ On New or Updated File (C:\data\, LoadReadyFlagCompLic.csv)
                   When #[vars.accountId != null]:
                       → Choice
                           When #[vars.company != null]:
-                              → Flow Reference: AddLocationsAndAddressesElevatorCompLic   (see below)
-                              → Flow Reference: AddContactElevatorCompLic   (see Contact below)
+                              → Flow Reference: AddLocationsAndAddressesElevatorServiceCo   (see below)
+                              → Flow Reference: AddContactElevatorServiceCo   (see Contact below)
                           Otherwise: (skip — no single company match; already logged)
-                      → Flow Reference: AddBLAElevatorCompLic   (see BLA below; Business License, Assessment, AQR nested in it)
+                      → Flow Reference: AddBLAElevatorServiceCo   (see BLA below; Business License, Assessment, AQR nested in it)
                       → Choice
                           When #[vars.blaId != null]:
-                              → Flow Reference: AddInvoicesElevatorCompLic   (see Invoices below)
+                              → Flow Reference: AddInvoiceElevatorServiceCo   (see Invoices below)
                           Otherwise: (skip — BLA failed, Invoices not attempted)
                   Otherwise: (skip — Account failed)
           Otherwise:
@@ -2698,23 +2709,23 @@ On New or Updated File (C:\data\, LoadReadyFlagCompLic.csv)
                     salesforce_id: null, error_code: null,
                     error_message: "comp_lic status: " ++ (vars.row.status default "")
                 }]
-  → Flow Reference: CleanupElevatorCompLic
-Error Handling (flow-level, on ElevatorFlowCompLic itself):
+  → Flow Reference: CleanupElevatorServiceCo
+Error Handling (flow-level, on ElevatorServiceCompanyFlow itself):
   On Error Continue (Type: ANY)
     → Set Variable: logEntries = (vars.logEntries default []) ++ [{
           SourceKeyName: "co_license_no", SourceKeyVal: vars.row.co_license_no default null,
-          object: "ElevatorFlowCompLic", status: "Failed - Flow Stopped", salesforce_id: null,
+          object: "ElevatorServiceCompanyFlow", status: "Failed - Flow Stopped", salesforce_id: null,
           error_code: (error.errorType.namespace default "") ++ ":" ++ (error.errorType.identifier default ""),
           error_message: error.description default ""
       }]
-    → Logger (Level: ERROR): #["ElevatorFlowCompLic stopped: " ++ (error.description default "")]
+    → Logger (Level: ERROR): #["ElevatorServiceCompanyFlow stopped: " ++ (error.description default "")]
     → Set Variable: flowStopped = #[true]   (Cleanup skips the file moves)
-    → Flow Reference: CleanupElevatorCompLic
+    → Flow Reference: CleanupElevatorServiceCo
 ```
 
-**Writing the log when the flow stops (2026-10-17, confirmed working in Studio)** — any error that isn't caught further in (a bad date in a transform, a missing `company.csv`, a Salesforce connection failure) jumps straight to the flow's error handler, skipping `CleanupElevatorCompLic`, so without this the log entries gathered so far were lost. Flow variables survive into the error handler, so it appends one `"Failed - Flow Stopped"` entry (the row being processed when it stopped, plus the Mule error type and description) and then calls the same Cleanup sub-flow to write the log. The log then shows exactly which records were created before the stop — needed before any rerun, since a rerun would create duplicates of those. `SourceKeyVal` is `null` if the flow stopped before the `For Each` started. **`On Error Continue`, not `On Error Propagate`**: with Propagate the trigger file is treated as failed, and the File connector may pick the same `LoadReadyFlagCompLic.csv` up again on the next poll and re-run the whole load (duplicates); Continue ends the run cleanly after the log is written, and the `ERROR`-level Logger keeps the failure visible in the console. **Convention for all new flows**: same handler shape, calling that flow's own Cleanup sub-flow.
+**Writing the log when the flow stops (2026-10-17, confirmed working in Studio)** — any error that isn't caught further in (a bad date in a transform, a missing `company.csv`, a Salesforce connection failure) jumps straight to the flow's error handler, skipping `CleanupElevatorServiceCo`, so without this the log entries gathered so far were lost. Flow variables survive into the error handler, so it appends one `"Failed - Flow Stopped"` entry (the row being processed when it stopped, plus the Mule error type and description) and then calls the same Cleanup sub-flow to write the log. The log then shows exactly which records were created before the stop — needed before any rerun, since a rerun would create duplicates of those. `SourceKeyVal` is `null` if the flow stopped before the `For Each` started. **`On Error Continue`, not `On Error Propagate`**: with Propagate the trigger file is treated as failed, and the File connector may pick the same `LoadReadyFlagCompLic.csv` up again on the next poll and re-run the whole load (duplicates); Continue ends the run cleanly after the log is written, and the `ERROR`-level Logger keeps the failure visible in the console. **Convention for all new flows**: same handler shape, calling that flow's own Cleanup sub-flow.
 
-**Account Status (`transform-account-status-elevator-comp-lic.dwl`, 2026-10-16, confirmed working in Studio)** — nested in `AddAccountElevatorCompLic`, gated on `vars.accountId != null`, same as the other three work units (section 5). Like BiWeeklyPayroll, the effective date reads straight off the current row; no AR-history join.
+**Account Status (`transform-account-status-elevator-comp-lic.dwl`, 2026-10-16, confirmed working in Studio)** — nested in `AddAccountElevatorServiceCo`, gated on `vars.accountId != null`, same as the other three work units (section 5). Like BiWeeklyPayroll, the effective date reads straight off the current row; no AR-history join.
 
 | Field | Source |
 |---|---|
@@ -2723,7 +2734,7 @@ Error Handling (flow-level, on ElevatorFlowCompLic itself):
 | `Status__c` | hardcoded `"Active"` — only `status = "A"` rows reach Account creation, so every Account_Status__c here is Active |
 | `OwnerId` | `vars.ownerId` |
 
-**Location / Address__c / PartyAddress__c (designed 2026-10-16, confirmed working in Studio 2026-10-17)** — `AddLocationsAndAddressesElevatorCompLic`, same Location → Address__c → PartyAddress__c chain and Mailing/Physical rule as the retired work units (section 2's "Mailing / Physical Location Rule": Mailing always; Physical too unless the only address line is a PO Box; when both lines are populated and one is a PO Box, the PO Box line goes to Mailing and the other to Physical). The difference: **the address does not come from `comp_lic`** — it comes from the row's matching **`company.csv`** row.
+**Location / Address__c / PartyAddress__c (designed 2026-10-16, confirmed working in Studio 2026-10-17)** — `AddLocationsAndAddressesElevatorServiceCo`, same Location → Address__c → PartyAddress__c chain and Mailing/Physical rule as the retired work units (section 2's "Mailing / Physical Location Rule": Mailing always; Physical too unless the only address line is a PO Box; when both lines are populated and one is a PO Box, the PO Box line goes to Mailing and the other to Physical). The difference: **the address does not come from `comp_lic`** — it comes from the row's matching **`company.csv`** row.
 
 **Company match**: `comp_lic.recnumb` + `SourceFileType` against `company.recnumb` + `SourceFileType` — the same pair the Access export joins on, per the user (2026-10-16). `recnumb` is decimal-stripped on both sides (`recnumbKey` in `Utils.dwl`). `company.csv` is grouped by that key once, before the `For Each` (`transform-company-lookup-elevator.dwl` → `vars.companyByKey`), so each row is a key lookup, not a scan. A key should hold exactly one company row:
 - **1 match** → Location/Address/PartyAddress built from it.
@@ -2753,7 +2764,7 @@ Error Handling (flow-level, on ElevatorFlowCompLic itself):
 Transforms: `transform-location-elevator-comp-lic.dwl`, `transform-address-elevator-comp-lic.dwl`, `transform-partyaddress-elevator-comp-lic.dwl` (new); `transform-location-results.dwl` (common, reused unchanged). The PO Box/street rules moved into `Utils.dwl` (`isPOBox`, `poBoxOnly`, `streetFor`) rather than being duplicated across the Location and Address transforms as before.
 
 ```
-Sub-flow: ElevatorMatchCompanyCompLic   (restructured 2026-10-18 — company match moved out of the Locations sub-flow)
+Sub-flow: MatchCompanyElevatorServiceCo   (restructured 2026-10-18 — company match moved out of the Locations sub-flow)
 → Set Variable: company = #[null]   (reset per row)
 → Set Variable: companyMatches =
     #[%dw 2.0
@@ -2771,7 +2782,7 @@ Sub-flow: ElevatorMatchCompanyCompLic   (restructured 2026-10-18 — company mat
         → Set Variable: logEntries = ... (same, status: "Skipped - Multiple company matches",
             error_message also includes sizeOf(vars.companyMatches) as String)
 
-Sub-flow: AddLocationsAndAddressesElevatorCompLic   (only called when vars.company is set)
+Sub-flow: AddLocationsAndAddressesElevatorServiceCo   (only called when vars.company is set)
     → Transform Message (transform-location-elevator-comp-lic.dwl — 1 or 2 items)
     → Set Variable: locationList = payload
     → Salesforce Create Location (Records: #[vars.locationList])
@@ -2797,9 +2808,9 @@ Sub-flow: AddLocationsAndAddressesElevatorCompLic   (only called when vars.compa
                     Otherwise: (skip — Address failed)
             Otherwise: (skip — Location failed)
 ```
-**Account `Name`, `Phone` and `Billing*` address now come from the matched company row** (user, 2026-10-22), not `comp_lic` (Name falls back to `comp_lic.name` without a match). Billing: same `add1` + `add2` concatenation, `upper(state)`, `padZip(zip)`, read from `vars.company`; all null when there was no single company match (the Account is still created). `ElevatorMatchCompanyCompLic` was moved ahead of `AddAccountElevatorCompLic` for this.
+**Account `Name`, `Phone` and `Billing*` address now come from the matched company row** (user, 2026-10-22), not `comp_lic` (Name falls back to `comp_lic.name` without a match). Billing: same `add1` + `add2` concatenation, `upper(state)`, `padZip(zip)`, read from `vars.company`; all null when there was no single company match (the Account is still created). `MatchCompanyElevatorServiceCo` was moved ahead of `AddAccountElevatorServiceCo` for this.
 
-**Contact (designed 2026-10-18)** — `AddContactElevatorCompLic`, called from the main flow right after `AddLocationsAndAddressesElevatorCompLic`, as a sibling — the same layout as the retired units' `AddLocationsAndAddresses*` / `AddContacts*`. Both run only when `ElevatorMatchCompanyCompLic` found exactly one company row, and both read `vars.company`; the no-match / multiple-match skips are logged once, as `object: "Company Match"`, and mean neither Location nor Contact was created. Contacts are created **only for company rows that match a comp_lic row by recnumb** (+ SourceFileType) — the flow iterates comp_lic, never company, so unmatched company rows produce nothing (user, 2026-10-18). One new Contact per match — **no lookup for an existing Contact** and no AccountContactRelation (user, 2026-10-18), unlike Petroleum's lookup-before-create. No mailing address on the Contact.
+**Contact (designed 2026-10-18)** — `AddContactElevatorServiceCo`, called from the main flow right after `AddLocationsAndAddressesElevatorServiceCo`, as a sibling — the same layout as the retired units' `AddLocationsAndAddresses*` / `AddContacts*`. Both run only when `MatchCompanyElevatorServiceCo` found exactly one company row, and both read `vars.company`; the no-match / multiple-match skips are logged once, as `object: "Company Match"`, and mean neither Location nor Contact was created. Contacts are created **only for company rows that match a comp_lic row by recnumb** (+ SourceFileType) — the flow iterates comp_lic, never company, so unmatched company rows produce nothing (user, 2026-10-18). One new Contact per match — **no lookup for an existing Contact** and no AccountContactRelation (user, 2026-10-18), unlike Petroleum's lookup-before-create. No mailing address on the Contact.
 
 | Field | Source |
 |---|---|
@@ -2815,7 +2826,7 @@ Sub-flow: AddLocationsAndAddressesElevatorCompLic   (only called when vars.compa
 Transform: `transform-contact-elevator-comp-lic.dwl`. `parseName` and `cleanEmail` were added to `Utils.dwl` (both existed as copies in the retired units).
 
 ```
-Sub-flow: AddContactElevatorCompLic
+Sub-flow: AddContactElevatorServiceCo
 → Choice
     When #[trim(vars.company.respparty default "") != ""]:
         → Transform Message (transform-contact-elevator-comp-lic.dwl)
@@ -2830,7 +2841,7 @@ Sub-flow: AddContactElevatorCompLic
 
 **Open — `TitleType` field permission**: setting `TitleType` on the Contact gets an invalid-field error from Salesforce. The field has been taken out of the transform until permissions on it are granted for the user the flow logs in as. Once that's done, add it back with the agreed value (Jewelry used `"Other"`) and retest.
 
-**Business License Application (designed 2026-10-19, confirmed 2026-10-20)** — `AddBLAElevatorCompLic`, called from the main flow after the company-match Choice, gated only on `vars.accountId != null` (it doesn't need a company match; the Site address is just left blank without one). Business License, Assessment and AQR come next, one object at a time, after the BLA is confirmed (user, 2026-10-19).
+**Business License Application (designed 2026-10-19, confirmed 2026-10-20)** — `AddBLAElevatorServiceCo`, called from the main flow after the company-match Choice, gated only on `vars.accountId != null` (it doesn't need a company match; the Site address is just left blank without one). Business License, Assessment and AQR come next, one object at a time, after the BLA is confirmed (user, 2026-10-19).
 
 **Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
 
@@ -2843,7 +2854,7 @@ Sub-flow: AddContactElevatorCompLic
 | `Category` | `"License"` |
 | `AppliedDate` | placeholder `|1900-01-01T12:00:00Z|` for now (user, 2026-10-20) — the field is required; real source is an open question below |
 | Approved Date | `null` (left out of the transform, same result) |
-| `LicenseTypeId` | `vars.licenseTypeId`, from `InitLicenseTypeElevatorCompLic` |
+| `LicenseTypeId` | `vars.licenseTypeId`, from `InitLicenseTypeElevatorServiceCo` |
 | Fee Payment Required | `true` |
 | `AmountPaid` | `0` when Status is Draft (same as Petroleum; user, 2026-10-20); otherwise `amtreceived` of the payment with the latest `deposit_date`; `null` with no dated payment |
 | `PaymentDaterec` (Payment Date) | latest `deposit_date`; `null` when Status is Draft |
@@ -2857,12 +2868,12 @@ Sub-flow: AddContactElevatorCompLic
 Transform: `transform-bla-elevator-comp-lic.dwl`. New Utils helper `parseDate` (M/d/yyyy string → Date, blank → null).
 
 ```
-Sub-flow: InitLicenseTypeElevatorCompLic
+Sub-flow: InitLicenseTypeElevatorServiceCo
 → Salesforce Query: SELECT Id FROM RegulatoryAuthorizationType
       WHERE Name = 'Elevator Service Company Application' AND Application_Type__c = 'Renewal'
 → Set Variable: licenseTypeId = #[payload[0].Id]
 
-Sub-flow: AddBLAElevatorCompLic
+Sub-flow: AddBLAElevatorServiceCo
 → Set Variable: blaId = #[null]
 → Set Variable: businessLicenseId = #[null]
 → Transform Message (transform-aqr-questions-elevator-comp-lic.dwl)   (the six answers, see AQR / Omni JSON below)
@@ -2904,7 +2915,7 @@ Sub-flow: AddBLAElevatorCompLic
     Otherwise: (skip — BLA failed, Business License/Assessment/ContentNote not attempted)
 ```
 
-**Business License (designed and confirmed 2026-10-20)** — nested in `AddBLAElevatorCompLic`, gated only on the BLA create succeeding: **every BLA gets a Business License, Draft included** (user, 2026-10-20 — unlike Petroleum, which skipped Draft). Then `LicensePermitNameId` on the BLA is Updated to the Business License's Id, same as Jewelry/Petroleum (section 12).
+**Business License (designed and confirmed 2026-10-20)** — nested in `AddBLAElevatorServiceCo`, gated only on the BLA create succeeding: **every BLA gets a Business License, Draft included** (user, 2026-10-20 — unlike Petroleum, which skipped Draft). Then `LicensePermitNameId` on the BLA is Updated to the Business License's Id, same as Jewelry/Petroleum (section 12).
 
 | Field | Source |
 |---|---|
@@ -2964,13 +2975,13 @@ AQR fields: `AssessmentId` = `vars.assessmentId`, `AssessmentQuestionId` = the v
 - **ESC Equipment Type Other** — is it needed, and what's its source? Included empty for now (user, 2026-10-21).
 - **Answer sources** — Equipment Types, Other RI Licenses Held, Employee License and Owner Experience are empty for now (user, 2026-10-21).
 
-**BLA `Omni_JSON_Data__c` (added and confirmed working in Studio 2026-10-22)** — same `AnswerList` JSON as the other work units (section 10). The answers are now worked out once, in a new first step of `AddBLAElevatorCompLic` (`transform-aqr-questions-elevator-comp-lic.dwl` → `vars.aqrQuestions`), before the BLA transform; the BLA transform writes them into `Omni_JSON_Data__c`, and `transform-aqr-elevator-comp-lic.dwl` just maps the same list into the AQR creates.
+**BLA `Omni_JSON_Data__c` (added and confirmed working in Studio 2026-10-22)** — same `AnswerList` JSON as the other work units (section 10). The answers are now worked out once, in a new first step of `AddBLAElevatorServiceCo` (`transform-aqr-questions-elevator-comp-lic.dwl` → `vars.aqrQuestions`), before the BLA transform; the BLA transform writes them into `Omni_JSON_Data__c`, and `transform-aqr-elevator-comp-lic.dwl` just maps the same list into the AQR creates.
 - All six questions are in the JSON, empty ones with `value: null`; the date answer is an ISO date string (`"2015-03-01"`).
 - `dataType` comes from the AQV query's `DataType`; `category` is `"General"`, same placeholder as the other units.
 - **Date question choice moved**: it runs before the BLA exists, so it can't read the BLA's `ApplicationType` any more. It uses the same rule directly — Renewal (`ESC_Date_Renewal_App_Received`) when the row has any matched payment.csv rows, else New (`ESC_Date_App_Received`). The `Set Variable: blaApplicationType` step is no longer needed and can be deleted in Studio.
 - No MultiSelect reshaping (the other units' `jsonValue` split on `"; "`): ESC Equipment Types is the only Multiselect question and it's empty. Add it if that question ever gets an answer.
 
-**ContentNote / ContentDocumentLink (designed and confirmed working in Studio 2026-10-22)** — last in `AddBLAElevatorCompLic`'s `blaId != null` branch, after the AQRs; same shape as Petroleum/BiWeeklyPayroll (sections 6, 7). From the mapping spec (BHJ 2026.10.15): one note per BLA, each source field stored as its label, a colon and a space, then the source value if any.
+**ContentNote / ContentDocumentLink (designed and confirmed working in Studio 2026-10-22)** — last in `AddBLAElevatorServiceCo`'s `blaId != null` branch, after the AQRs; same shape as Petroleum/BiWeeklyPayroll (sections 6, 7). From the mapping spec (BHJ 2026.10.15): one note per BLA, each source field stored as its label, a colon and a space, then the source value if any.
 
 | ContentNote field | Source |
 |---|---|
@@ -2980,14 +2991,14 @@ AQR fields: `AssessmentId` = `vars.assessmentId`, `AssessmentQuestionId` = the v
 
 ContentDocumentLink: `ContentDocumentId` = `vars.contentNoteId`, `LinkedEntityId` = `vars.blaId`, `ShareType` `"V"`, `Visibility` `"InternalUsers"`. Transforms: `transform-contentnote-elevator-comp-lic.dwl`, `transform-contentdocumentlink-elevator-comp-lic.dwl`.
 
-**Invoices (designed 2026-10-21, confirmed working in Studio 2026-10-22)** — Invoice__c only for now; InvoiceLine__c and Payment__c are added after the Invoice is confirmed (user, 2026-10-21). New sub-flow `AddInvoicesElevatorCompLic`, called from the main flow's per-row loop right after `AddBLAElevatorCompLic`, gated on `vars.blaId != null` (moved out of the BLA sub-flow, user 2026-10-21, so that sub-flow stays BLA/License/Assessment only). `blaId` is reset to null at the start of `AddBLAElevatorCompLic`, so a failed BLA can't pass the previous row's Id to the gate. Each account's invoices are still created right after its own BLA, rather than in a separate pass after the main loop like Jewelry/Petroleum.
+**Invoices (designed 2026-10-21, confirmed working in Studio 2026-10-22)** — Invoice__c only for now; InvoiceLine__c and Payment__c are added after the Invoice is confirmed (user, 2026-10-21). New sub-flow `AddInvoiceElevatorServiceCo`, called from the main flow's per-row loop right after `AddBLAElevatorServiceCo`, gated on `vars.blaId != null` (moved out of the BLA sub-flow, user 2026-10-21, so that sub-flow stays BLA/License/Assessment only). `blaId` is reset to null at the start of `AddBLAElevatorServiceCo`, so a failed BLA can't pass the previous row's Id to the gate. Each account's invoices are still created right after its own BLA, rather than in a separate pass after the main loop like Jewelry/Petroleum.
 
 - **Which rows**: this row's matched `payment.csv` rows (`vars.paymentsByKey`, recnumb + SourceFileType), **minus any row where any column contains "permit", case-insensitive** (user, 2026-10-21). The filter is only on the invoice list; the BLA's Status/ApplicationType/AmountPaid still count every matched row.
 - **Order**: oldest first by `payrecdate` (user, 2026-10-21). A blank `payrecdate` defaults to 1/1/1900 (user, 2026-10-21), so those rows sort first.
 - **Grain**: one Invoice__c per remaining payment row.
 
 ```
-Sub-flow: AddInvoicesElevatorCompLic
+Sub-flow: AddInvoiceElevatorServiceCo
 → Transform Message (transform-invoice-payments-elevator-comp-lic.dwl)   (filtered, sorted list for this row)
 → Set Variable: invoicePayments = #[payload]
 → For Each (Collection: #[vars.invoicePayments])
@@ -3064,7 +3075,7 @@ B rows still get a Payment__c, with status Pending (user, 2026-10-22).
 - **`AppliedDate` source** — the mapping says `null`, but Salesforce requires `AppliedDate` on BusinessLicenseApplication (user, 2026-10-20), so a null will fail the create. What should it come from? Candidates in `comp_lic`: `date_first_issued`, `date_entered`; or a placeholder like Petroleum's `|1900-01-01T12:00:00Z|`. It's a DateTime, so a real date would use the noon-UTC pattern (`T12:00:00Z`).
 - **Payment Received Date** — the user doesn't see this field on BusinessLicenseApplication in Salesforce (2026-10-20). Left out of the transform until it's found or dropped from the mapping.
 
-**Confirmed working in Studio (2026-10-20)**, including `InitLicenseTypeElevatorCompLic` and the payment lookup. `ApplicationCategory` is a standard field (no `__c`).
+**Confirmed working in Studio (2026-10-20)**, including `InitLicenseTypeElevatorServiceCo` and the payment lookup. `ApplicationCategory` is a standard field (no `__c`).
 
 **`InitOwnerIdElevator` sub-flow** (Studio-only, built by the user 2026-10-16) — resolves `vars.ownerId` by user name, so it survives a sandbox refresh the same way the record type lookup does:
 ```
@@ -3075,9 +3086,9 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
 
 **Status gate (confirmed 2026-10-16)**: `comp_lic.status` has two values, `A` (Active) and `I` (Inactive). An Account is created only for Active rows (`status = "A"`), regardless of `SourceFileType` (Current or Historical). Inactive rows, and any row with an unexpected or blank status, are skipped and logged as `"Skipped - Status Not A"`, with the actual status value in `error_message` so the skip reasons can be tallied from the log. The comparison is exact and case-sensitive. That's safe because the import layer already trims every field, but if real data turns up a lowercase `a`, switch the test to `upper(...)`.
 
-**`CleanupElevatorCompLic` sub-flow** — same shape as `CleanupPetroleum`, minus file archiving:
+**`CleanupElevatorServiceCo` sub-flow** — same shape as `CleanupPetroleum`, minus file archiving:
 ```
-→ Set Variable: logFilename = #["C:\data\import_log_elevator_complic_" ++ (now() as String {format: 'yyyyMMdd_HHmm'}) ++ ".csv"]
+→ Set Variable: logFilename = #["<Output Data>\ElevatorServiceCompany\Logs\import_log_elevator_complic_" ++ (now() as String {format: 'yyyyMMdd_HHmm'}) ++ ".csv"]
 → File Write: #[vars.logFilename], content (full script in the Content field, same as delete_log.csv):
     %dw 2.0
     output application/csv quoteValues=true
@@ -3090,23 +3101,46 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
   line is what makes the result CSV text. Some older sections of this doc still show `as CSV` — treat
   those as shorthand, not working syntax.)
 ```
-**Source files are moved to `processed\` (decided 2026-10-19, replaces the earlier "not moved" note)**: each flow file owns its CSVs, and they won't be reused across Elevator flow files. `CleanupElevatorCompLic` ends with:
+**Source files are moved to `Processed\` (decided 2026-10-19, replaces the earlier "not moved" note)**: each flow file owns its CSVs, and they won't be reused across Elevator flow files. `CleanupElevatorServiceCo` ends with:
 ```
 → Choice
     When #[not (vars.flowStopped default false)]:
-        → File Move: C:\data\comp_lic.csv → C:\data\processed\   (Overwrite: true)
-        → File Move: C:\data\company.csv  → C:\data\processed\   (Overwrite: true)
-        → File Move: C:\data\payment.csv  → C:\data\processed\   (Overwrite: true)
-    Otherwise: (flow stopped on an error — leave the files in C:\data\ for investigation/rerun)
+        → File Move: <Output Data>\ElevatorServiceCompany\comp_lic.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
+        → File Move: <Output Data>\ElevatorServiceCompany\company.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
+        → File Move: <Output Data>\ElevatorServiceCompany\payment.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
+    Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
 
-**Shared sub-flow names across flow files**: Mule flow/sub-flow names are app-wide, not per file. `InitAccountRecordTypeElevator` is defined once (in this flow file); a later Elevator flow file should `Flow Reference` it, not define its own copy (duplicate names fail at deploy). Per-source sub-flows carry the source in their name (`AddAccountElevatorCompLic`, `CleanupElevatorCompLic`) so they can't collide.
+**Shared sub-flow names across flow files**: Mule flow/sub-flow names are app-wide, not per file. `InitAccountRecordTypeElevator` is defined once (in this flow file); a later Elevator flow file should `Flow Reference` it, not define its own copy (duplicate names fail at deploy). Per-source sub-flows carry the source in their name (`AddAccountElevatorServiceCo`, `CleanupElevatorServiceCo`) so they can't collide.
 
 **Open for this flow**:
 - **Contact `TitleType` permissions** — invalid-field error from Salesforce; need field access granted before it can be set (see Contact above).
+- **Contact `TitleType` value** — the picklist (label Seniority Level) has no `"Other"` value in dp04, which is what Jewelry used. Which value to use, or whether `"Other"` gets added, is open (`dev-questions.md` #13).
 - **Log key** — `co_license_no` is used as the log's `SourceKeyName`/`SourceKeyVal` as a provisional choice (the license-number column, closest to Petroleum's `licenseno`); not the same as deciding the business key for downstream objects, which is still open (see Open items).
 - **Not yet built/tested in Studio.**
+
+### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
+
+Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFlowCompLic`, renamed 2026-12-14). As with the other flows, each Access table is exported to CSV for Anypoint to read.
+
+**Source tables:**
+
+| Source | Status |
+|---|---|
+| `company` | Access table `company_raw`, exported to `company.csv`. Definition confirmed 2026-12-14: the 14 import columns in the same order plus `SourceFileType`, all Short Text |
+| `elevator` | Access table `elevator_Raw`, exported to `elevator.csv`. Definition confirmed 2026-12-15: the 72 import columns in the same order plus `SourceFileType`, all Short Text |
+| `Elevator_Distinct_Locations` | New Access table, not yet defined |
+| `Annual_Fee_Payments_by_Serial` | New Access table, not yet defined |
+| Company Elevator CompLic Analysis | New spreadsheet, not yet defined |
+
+**Naming (2026-12-14)**: `ElevatorServiceCompanyFlow` sub-flows end in `ElevatorServiceCo` (renamed from the `…CompLic` suffix; `ElevatorMatchCompanyCompLic` became `MatchCompanyElevatorServiceCo`, and `AddInvoicesElevatorCompLic` became the singular `AddInvoiceElevatorServiceCo` to match Studio). `ElevatorDeviceFlow` sub-flows end in `ElevatorDevice` (e.g. `CleanupElevatorDevice`). Transform file names and the `LoadReadyFlagCompLic.csv` trigger keep their names.
+
+**Trigger**: `LoadReadyFlagElevatorDevice.csv` (sentinel file, like `LoadReadyFlagCompLic.csv`).
+
+**Folders**: source CSVs in `<Output Data>\ElevatorDevice\`, logs in its `Logs\`, processed files in its `Processed\` (see the folder layout under `ElevatorServiceCompanyFlow`).
+
+**Open**: columns of the three new sources, CSV file names, Salesforce objects and field mapping, log key (`serial_no` proposed), row filter. Each source read gets a File Move in this flow's Cleanup.
 
 ### Open items
 - **Whether output CSV writes/reads and the audit log also belong under the `Elevator\` subfolder** — only the `.unl` source reads are confirmed to need that path prefix (`FileConfigSourceData` connector, Path = `Elevator\company.unl`); the Flow Structure examples above still show bare `C:\data\...` for `company.csv`/`comp_lic.csv`/etc. and the audit log, unconfirmed either way.

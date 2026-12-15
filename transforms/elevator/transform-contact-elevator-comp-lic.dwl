@@ -3,7 +3,7 @@ import parseName, cleanEmail from usermodules::Utils
 output application/java
 
 // Contact comes from the matched company row (vars.company): respparty is the person's name,
-// written FIRST LAST. Only called when respparty is non-blank (see AddContactElevatorCompLic).
+// written FIRST LAST. Only called when respparty is non-blank (see AddContactElevatorServiceCo).
 var parsed = parseName(vars.company.respparty)
 ---
 {

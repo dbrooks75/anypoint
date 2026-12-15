@@ -3,7 +3,7 @@ import recnumbKey, parseDate from usermodules::Utils
 output application/java
 
 // The Elevator Service Company application's answers, computed once per row at the start of
-// AddBLAElevatorCompLic (before the BLA transform) and stored as vars.aqrQuestions. Feeds both the
+// AddBLAElevatorServiceCo (before the BLA transform) and stored as vars.aqrQuestions. Feeds both the
 // BLA's Omni_JSON_Data__c (transform-bla-elevator-comp-lic.dwl) and the AQR creates
 // (transform-aqr-elevator-comp-lic.dwl), same approach as the other work units (flow-designs.md section 10).
 // Questions resolved through vars.aqvMap (transform-aqv-lookup-elevator.dwl). Every answer is empty

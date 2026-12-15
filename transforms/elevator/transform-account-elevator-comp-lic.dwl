@@ -3,7 +3,7 @@ import padZip from usermodules::Utils
 output application/java
 
 // Name, Phone and the Billing address come from the matched company row (vars.company, set by
-// ElevatorMatchCompanyCompLic, which now runs before this transform), not comp_lic (user, 2026-10-22).
+// MatchCompanyElevatorServiceCo, which now runs before this transform), not comp_lic (user, 2026-10-22).
 // No single company match: Name falls back to comp_lic.name (Account Name is required), the rest are null.
 var c = vars.company
 var hasCompany = c != null
@@ -17,7 +17,9 @@ var hasCompany = c != null
     BillingStateCode: if (hasCompany) upper(c.state default "") else null,
     BillingPostalCode: if (hasCompany) padZip(c.zip) else null,
     Phone: if (hasCompany) c.phone else null,
+    // Standard field (no __c); from comp_lic, so it's set even without a company match (user, 2026-12-15)
+    AccountNumber: vars.row.recnumb,
     Preferred_Method_of_Comm__c: "Mail",
-    Conversion_Identifier__c: "R1.1 - Conversion",
+    Conversion_Identifier__c: "R3-Conversion",   // changed from "R1.1 - Conversion" (user, 2026-12-15)
     OwnerId: vars.ownerId
 }

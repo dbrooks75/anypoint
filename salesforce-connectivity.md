@@ -48,6 +48,15 @@ After every sandbox refresh, the security token is invalidated. Always reset it:
 - Profile → Settings → My Personal Information → Reset My Security Token
 - Token is emailed to the address on the user record
 
+### 5. SOAP Login Blocked by Missing Permission (2026-12-14, dp04)
+**Symptom:** Test Connection fails with a 500 and the Java 17 `InaccessibleObjectException` stack trace, even though the `--add-opens` line is in `AnypointStudio.ini`. It had worked about a week earlier with no Studio updates.
+
+**Real cause (from Salesforce Login History on the user):** `Failed: SOAP Login requires the Use Any API Auth user permission`. Basic Authentication uses the SOAP `login()` call, which the org now restricts to users with that permission.
+
+**Why the Java error shows up:** Studio's background test runtime crashes on Java 17 while packaging a *failed* test result, so any login failure appears as this 500 rather than the real Salesforce message. When Test Connection shows that trace, check the user's Login History first.
+
+**Fix:** a Salesforce admin grants the **Use Any API Auth** user permission to the connector user (via a permission set). **Confirmed working 2026-12-14**: a permission set `API SOAP Login` with Use Any API Auth (plus an API access permission also added at the same time, unclear if needed) assigned to `dlt.data.conversion@ridlt.gov.dp04`. Longer term, move to OAuth JWT Bearer, which doesn't use SOAP `login()` (the connector already labels Basic Authentication "Supported only till v64").
+
 ## AnypointStudio.ini Location
 `C:\AnypointStudio\AnypointStudio.ini`
 
