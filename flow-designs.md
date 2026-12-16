@@ -3120,6 +3120,52 @@ The flow error handler calls this same Cleanup, so it first sets `flowStopped = 
 - **Log key** — `co_license_no` is used as the log's `SourceKeyName`/`SourceKeyVal` as a provisional choice (the license-number column, closest to Petroleum's `licenseno`); not the same as deciding the business key for downstream objects, which is still open (see Open items).
 - **Not yet built/tested in Studio.**
 
+### Service Company Invoices — new source `ESCLicenseFee` (started 2026-12-16)
+
+The service company BLA's Invoices, InvoiceLines and Payments will come from this new Access table in place of `payment.csv` (user, 2026-12-16). Each service company may also get one or more Permit BLAs, with their own Invoices and Payments, in a new sub-flow (not yet designed).
+
+**All columns changed to Short Text (user, 2026-12-16)** in both `ESCLicenseFee` and `ESCLateFee`. The type columns in the two tables below show the original types and no longer apply. That removes the risk of `.00` suffixes and Date/Time export formats; the exported values are whatever text the table holds.
+
+**Table definition (confirmed from Design View, 2026-12-16)**, 19 fields, no `SourceFileType` column:
+
+| # | Field | Type | # | Field | Type |
+|---|---|---|---|---|---|
+| 1 | Payment Tab Row | Number | 11 | Payment Received Date | Short Text |
+| 2 | RECNUMB | Number | 12 | License Fee Type | Short Text |
+| 3 | Company Name | Short Text | 13 | Type Basis | Short Text |
+| 4 | Co License No | Number | 14 | Fee Year (Invoice) | Number |
+| 5 | Invoice No | Number | 15 | Expected Amount | Number |
+| 6 | Invoice Date | Short Text | 16 | Amount To Convert | Number |
+| 7 | Location | Short Text | 17 | Variance (Convert ? Expected) | Short Text |
+| 8 | Amount Billed | Number | 18 | Note | Short Text |
+| 9 | Amount Received | Number | | | |
+| 10 | Paid Status | Short Text | | | |
+
+Field 17's name has a character that showed as `?` in the capture (probably a dash or minus sign); check it in the exported CSV header.
+
+**Second source — `ESCLateFee` (confirmed from Design View, 2026-12-16)**: also for the service company BLA's invoices and payments (user). 20 fields, no `SourceFileType` column:
+
+| # | Field | Type | # | Field | Type |
+|---|---|---|---|---|---|
+| 1 | Payment Tab Row | Number (Long Integer) | 11 | Payment Received Date | Short Text |
+| 2 | RECNUMB | Number | 12 | Late Fee Source | Short Text |
+| 3 | Company Name | Short Text | 13 | Original Invoice No | Short Text |
+| 4 | Co License No | Number | 14 | Original Invoice Found? | Short Text |
+| 5 | Invoice No | Number | 15 | Original Invoice Date | Short Text |
+| 6 | Invoice Date | **Date/Time** | 16 | Original Invoice Location | Short Text |
+| 7 | Location | Short Text | 17 | Expected Late Fee | Number |
+| 8 | Amount Billed | Number | 18 | Amount To Convert | Number |
+| 9 | Amount Received | Number | 19 | Variance | Short Text |
+| 10 | Paid Status | Short Text | 20 | Note | Short Text |
+
+Fields 1–11 match `ESCLicenseFee`'s.
+
+**Late fees (user, 2026-12-16)**: a late fee goes on the same Invoice as the license fee when they match by invoice number. A company can have late fees with no license fee; then an Invoice is created with only the late fee lines and their payments. **Match column (user, 2026-12-16)**: `ESCLateFee.Invoice No` = `ESCLicenseFee.Invoice No` (not `Original Invoice No`). Unmatched late fees are grouped one Invoice per distinct `Invoice No` (assumed, follows from the match column; not yet confirmed).
+
+**Invoice structure (user, 2026-12-16)**: an `Invoice No` appears on at most one `ESCLicenseFee` row per company, so each Invoice has at most one license fee line, plus any matching late fee lines. **Every row (license fee or late fee) gets its own InvoiceLine and its own Payment**, paid or not. Payment `Payment_Status__c`: `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16). Invoice `InvoiceStatus__c` follows its Payments (user, 2026-12-16): `"Paid"` when every line's `Paid Status` is `P`, otherwise `"Sent"` (same two values the current Invoice transform uses). Field mapping for Invoice/InvoiceLine/Payment: **waiting on details from the user** — don't draft it before then.
+
+**Open (both tables)**: CSV file names (in `<Output Data>\ElevatorServiceCompany\`, each needs a Cleanup File Move); match key to the service company (no `SourceFileType`, so `RECNUMB` and/or `Co License No`); whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
+
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
 Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFlowCompLic`, renamed 2026-12-14). As with the other flows, each Access table is exported to CSV for Anypoint to read.
