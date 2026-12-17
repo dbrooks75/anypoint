@@ -3162,7 +3162,29 @@ Fields 1–11 match `ESCLicenseFee`'s.
 
 **Late fees (user, 2026-12-16)**: a late fee goes on the same Invoice as the license fee when they match by invoice number. A company can have late fees with no license fee; then an Invoice is created with only the late fee lines and their payments. **Match column (user, 2026-12-16)**: `ESCLateFee.Invoice No` = `ESCLicenseFee.Invoice No` (not `Original Invoice No`). Unmatched late fees are grouped one Invoice per distinct `Invoice No` (assumed, follows from the match column; not yet confirmed).
 
-**Invoice structure (user, 2026-12-16)**: an `Invoice No` appears on at most one `ESCLicenseFee` row per company, so each Invoice has at most one license fee line, plus any matching late fee lines. **Every row (license fee or late fee) gets its own InvoiceLine and its own Payment**, paid or not. Payment `Payment_Status__c`: `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16). Invoice `InvoiceStatus__c` follows its Payments (user, 2026-12-16): `"Paid"` when every line's `Paid Status` is `P`, otherwise `"Sent"` (same two values the current Invoice transform uses). Field mapping for Invoice/InvoiceLine/Payment: **waiting on details from the user** — don't draft it before then.
+**Invoice structure (user, 2026-12-16)**: an `Invoice No` appears on at most one `ESCLicenseFee` row per company, so each Invoice has at most one license fee line, plus any matching late fee lines. **Every row (license fee or late fee) gets its own InvoiceLine and its own Payment**, paid or not. Payment `Payment_Status__c`: `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16). Invoice `InvoiceStatus__c` follows its Payments (user, 2026-12-16): `"Paid"` when every line's `Paid Status` is `P`, otherwise `"Sent"` (same two values the current Invoice transform uses). **Special case, delinquent payment with no late fee row (user, 2026-12-16)**: when `Note` = `delq_pmt flag set; no late fee on this invoice` (seen in `ESCLicenseFee`), the amount billed is 240 but the amount paid is 264, and there's no matching `ESCLateFee` row. Create **one Invoice, one Payment of 264, and two InvoiceLines: 240 (license fee) and 24 (late fee)**. **Decided (user, 2026-12-16)**: the rule applies when `Note` **starts with `delq_pmt`**; the late fee line = `Amount Received` − `Amount Billed` (24 in the 240/264 case). A row whose difference isn't positive is logged, not given a late fee line.
+
+**Invoice__c mapping (in progress, user 2026-12-16)** — `transform-invoice-elevator-comp-lic.dwl`, rewritten for the new sources (the `payment.csv` version is in git history). Invoice-level values come from the license fee row, or the first late fee row for a late-fee-only invoice. Input `vars.invoiceGroup` = `{ invoiceNo, licenseRow, lateRows }` (see Grouping below).
+
+| Field | Value |
+|---|---|
+| `Account__c` | `vars.accountId` |
+| `BusinessLicenseApplication__c` | `vars.blaId` |
+| `DueDate__c` | `Invoice Date` (as below) + 30 days; blank `Invoice Date` → `Payment Received Date` |
+| `InvoiceDate__c` | `Invoice Date`: the license fee row's first; if it's blank (or there's no license row), the first late fee row's that has one (user, 2026-12-16). Null when all are blank |
+| `InvoiceStatus__c` | `"Paid"` when `Paid Status` = `P` on every row of the invoice (license fee and late fees), otherwise `"Sent"` (user, 2026-12-16) |
+| `Legacy_Invoice_Number__c` | `Invoice No` (trimmed, decimal-stripped); blank → null (user, 2026-12-16) |
+| `OwnerId` | `vars.ownerId` (user, 2026-12-16) |
+
+**Match key (user, 2026-12-16)**: fee rows match the service company on **`RECNUMB` only**. The fee tables have no `SourceFileType`, so if the same `recnumb` is on both a Current and a Historical `comp_lic` row, both Accounts' BLAs would get the same invoices; check whether that happens in the data.
+
+**Grouping (drafted 2026-12-16, not built)**:
+- `transform-esc-fee-lookup-elevator.dwl`, run once per fee table after its File Read in the main flow → `vars.escLicenseByRecnumb`, `vars.escLateByRecnumb` (rows grouped by `RECNUMB`).
+- `transform-invoice-groups-elevator-comp-lic.dwl`, per company → the list of `{ invoiceNo, licenseRow, lateRows }` that `AddInvoiceElevatorServiceCo` For Eaches over (loop variable `invoiceGroup`), already in creation order.
+
+**Order (user, 2026-12-16)**: a company's Invoices are created in `Invoice Date` order, oldest first. The grouping transform sorts the groups by the same `Invoice Date` rule as `InvoiceDate__c`; a blank `Invoice Date` sorts by `Payment Received Date` instead, and a group with both blank sorts first (same 1/1/1900 default as the old invoices) — the blank-date handling is assumed, not yet confirmed.
+
+`FeeBreakdown__c` (long text, JSON of the fees): on hold until the user confirms the JSON shape (2026-12-16). More fields to follow from the user. Date format in the fee tables isn't confirmed since they became Short Text, so the transform accepts `M/d/yyyy` or `yyyy-MM-dd` and drops any time part. InvoiceLine/Payment mapping: waiting on details from the user.
 
 **Open (both tables)**: CSV file names (in `<Output Data>\ElevatorServiceCompany\`, each needs a Cleanup File Move); match key to the service company (no `SourceFileType`, so `RECNUMB` and/or `Co License No`); whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
