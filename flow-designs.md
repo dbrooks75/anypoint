@@ -2672,6 +2672,12 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → Logger: #["payment.csv rows read: " ++ (sizeOf(vars.paymentRows) as String)]
   → Transform Message (transform-payment-lookup-elevator.dwl)   (groups vars.paymentRows by recnumb + SourceFileType)
   → Set Variable: paymentsByKey = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv (same connector/MIME settings as comp_lic.csv; added 2026-12-21, not built)
+  → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (groups the rows by RECNUMB)
+  → Set Variable: escLicenseByRecnumb = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv (same settings; added 2026-12-21, not built)
+  → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (same transform, reused)
+  → Set Variable: escLateByRecnumb = #[payload]
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
@@ -3108,6 +3114,8 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
         → File Move: <Output Data>\ElevatorServiceCompany\comp_lic.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\company.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\payment.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
+        → File Move: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
+        → File Move: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv    → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
@@ -3178,6 +3186,8 @@ Fields 1–11 match `ESCLicenseFee`'s.
 
 **Match key (user, 2026-12-16)**: fee rows match the service company on **`RECNUMB` only**. The fee tables have no `SourceFileType`, so if the same `recnumb` is on both a Current and a Historical `comp_lic` row, both Accounts' BLAs would get the same invoices; check whether that happens in the data.
 
+**CSV files (user, 2026-12-21)**: `ESCLicenseFee` is exported to `<Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv` and `ESCLateFee` to `<Output Data>\ElevatorServiceCompany\ESCLateFee.csv`, with a header row of the Access field names unchanged (spaces included). Both are read in the main flow before the `For Each` and moved to `Processed\` by `CleanupElevatorServiceCo` (see the flow structure and Cleanup above).
+
 **Grouping (drafted 2026-12-16, not built)**:
 - `transform-esc-fee-lookup-elevator.dwl`, run once per fee table after its File Read in the main flow → `vars.escLicenseByRecnumb`, `vars.escLateByRecnumb` (rows grouped by `RECNUMB`).
 - `transform-invoice-groups-elevator-comp-lic.dwl`, per company → the list of `{ invoiceNo, licenseRow, lateRows }` that `AddInvoiceElevatorServiceCo` For Eaches over (loop variable `invoiceGroup`), already in creation order.
@@ -3191,7 +3201,7 @@ Fields 1–11 match `ESCLicenseFee`'s.
 - `IsComplete`: starts at `0`; set by hand after each batch to `1` if it succeeded, or another value (e.g. `2`, `3`) for an issue to come back to.
 - `ESCLicenseFee` (about 700 rows) and `ESCLateFee` (under 30 rows) are **not** filtered by `IsExported` for now; both are exported in full every run. The flow looks fees up by `RECNUMB` per `comp_lic` row, so rows for companies outside the batch are ignored.
 
-**Open (both tables)**: CSV file names (in `<Output Data>\ElevatorServiceCompany\`, each needs a Cleanup File Move); match key to the service company (no `SourceFileType`, so `RECNUMB` and/or `Co License No`); whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
+**Open (both tables)**: whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
