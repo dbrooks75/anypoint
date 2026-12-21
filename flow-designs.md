@@ -2849,7 +2849,7 @@ Sub-flow: AddContactElevatorServiceCo
 
 **Business License Application (designed 2026-10-19, confirmed 2026-10-20)** — `AddBLAElevatorServiceCo`, called from the main flow after the company-match Choice, gated only on `vars.accountId != null` (it doesn't need a company match; the Site address is just left blank without one). Business License, Assessment and AQR come next, one object at a time, after the BLA is confirmed (user, 2026-10-19).
 
-**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
+**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Kept for the BLA only (user, 2026-12-21)**: it drives the BLA's `ApplicationType`, `Status`, `AmountPaid` and `PaymentDaterec`, and the AQR date-question choice; it is no longer used for invoices. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
 
 | Field | Source |
 |---|---|
@@ -2996,6 +2996,8 @@ AQR fields: `AssessmentId` = `vars.assessmentId`, `AssessmentQuestionId` = the v
 | `OwnerId` | `vars.ownerId` |
 
 ContentDocumentLink: `ContentDocumentId` = `vars.contentNoteId`, `LinkedEntityId` = `vars.blaId`, `ShareType` `"V"`, `Visibility` `"InternalUsers"`. Transforms: `transform-contentnote-elevator-comp-lic.dwl`, `transform-contentdocumentlink-elevator-comp-lic.dwl`.
+
+> **Superseded (2026-12-16/21)**: the service company invoices now come from `ESCLicenseFee`/`ESCLateFee` (see "Service Company Invoices" below). This `payment.csv` invoice design and `transform-invoice-payments-elevator-comp-lic.dwl` are no longer used; kept here for history. `payment.csv` itself is still read, for the BLA only (see Payments above).
 
 **Invoices (designed 2026-10-21, confirmed working in Studio 2026-10-22)** — Invoice__c only for now; InvoiceLine__c and Payment__c are added after the Invoice is confirmed (user, 2026-10-21). New sub-flow `AddInvoiceElevatorServiceCo`, called from the main flow's per-row loop right after `AddBLAElevatorServiceCo`, gated on `vars.blaId != null` (moved out of the BLA sub-flow, user 2026-10-21, so that sub-flow stays BLA/License/Assessment only). `blaId` is reset to null at the start of `AddBLAElevatorServiceCo`, so a failed BLA can't pass the previous row's Id to the gate. Each account's invoices are still created right after its own BLA, rather than in a separate pass after the main loop like Jewelry/Petroleum.
 
@@ -3201,7 +3203,7 @@ Fields 1–11 match `ESCLicenseFee`'s.
 - `IsComplete`: starts at `0`; set by hand after each batch to `1` if it succeeded, or another value (e.g. `2`, `3`) for an issue to come back to.
 - `ESCLicenseFee` (about 700 rows) and `ESCLateFee` (under 30 rows) are **not** filtered by `IsExported` for now; both are exported in full every run. The flow looks fees up by `RECNUMB` per `comp_lic` row, so rows for companies outside the batch are ignored.
 
-**Open (both tables)**: whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
+**Open (both tables)**: field mapping. `payment.csv` is kept for now (user, 2026-12-21), for the BLA only; moving those BLA rules onto the fee files is possible later. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
