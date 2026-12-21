@@ -3186,6 +3186,11 @@ Fields 1–11 match `ESCLicenseFee`'s.
 
 `FeeBreakdown__c` (long text, JSON of the fees): on hold until the user confirms the JSON shape (2026-12-16). More fields to follow from the user. Date format in the fee tables isn't confirmed since they became Short Text, so the transform accepts `M/d/yyyy` or `yyyy-MM-dd` and drops any time part. InvoiceLine/Payment mapping: waiting on details from the user.
 
+**Export scope (user, 2026-12-20)**: the Access table `CompLicExportCandidates` scopes which service companies are exported, same pattern as the other work units' `ExportCandidates` tables (section 0). Columns: `recnumb`, `name`, `SourceFileType`, `status`, `IsExported`, `IsComplete` (user, 2026-12-20/21). `status` is assumed to be `comp_lic.status`, not confirmed; the flow creates an Account only for `status = "A"` and logs the rest as `Skipped - Status Not A`.
+- `IsExported`: `1` = include the record in the export, `0` = don't.
+- `IsComplete`: starts at `0`; set by hand after each batch to `1` if it succeeded, or another value (e.g. `2`, `3`) for an issue to come back to.
+- `ESCLicenseFee` (about 700 rows) and `ESCLateFee` (under 30 rows) are **not** filtered by `IsExported` for now; both are exported in full every run. The flow looks fees up by `RECNUMB` per `comp_lic` row, so rows for companies outside the batch are ignored.
+
 **Open (both tables)**: CSV file names (in `<Output Data>\ElevatorServiceCompany\`, each needs a Cleanup File Move); match key to the service company (no `SourceFileType`, so `RECNUMB` and/or `Co License No`); whether `payment.csv` is still needed; field mapping. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
@@ -3207,6 +3212,8 @@ Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFl
 **Trigger**: `LoadReadyFlagElevatorDevice.csv` (sentinel file, like `LoadReadyFlagCompLic.csv`).
 
 **Folders**: source CSVs in `<Output Data>\ElevatorDevice\`, logs in its `Logs\`, processed files in its `Processed\` (see the folder layout under `ElevatorServiceCompanyFlow`).
+
+**Export scope (user, 2026-12-20)**: the Access table `CompanyExportCandidates` scopes this flow's exports. It is separate from `CompLicExportCandidates`, which is for `ElevatorServiceCompanyFlow`; see "Export scope" in that flow's invoice section for the columns and the `IsExported`/`IsComplete` values. Same columns except **no `status` column** (user, 2026-12-21): `recnumb`, `name`, `SourceFileType`, `IsExported`, `IsComplete`.
 
 **Open**: columns of the three new sources, CSV file names, Salesforce objects and field mapping, log key (`serial_no` proposed), row filter. Each source read gets a File Move in this flow's Cleanup.
 
