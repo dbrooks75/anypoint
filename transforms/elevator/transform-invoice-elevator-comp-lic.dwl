@@ -1,6 +1,5 @@
 %dw 2.0
 import parseDate from usermodules::Utils
-import every from dw::core::Arrays
 output application/java
 
 // Invoice__c for the service company BLA, from ESCLicenseFee / ESCLateFee (user, 2026-12-16; replaces the
@@ -31,8 +30,10 @@ var receivedDate = feeDate(src."Payment Received Date")
 
 // Every row on this invoice (license fee row, if any, plus late fee rows)
 var allRows = (if (g.licenseRow != null) [g.licenseRow] else []) ++ (g.lateRows default [])
-// Paid when every row's Paid Status is P, otherwise Sent (user, 2026-12-16)
-var allPaid = allRows every (r) -> upper(trim((r."Paid Status" default "") as String)) == "P"
+// Paid when every row's Paid Status is P, otherwise Sent (user, 2026-12-16). Counts the rows that aren't P
+// with filter/sizeOf rather than `every`, which failed to resolve in Studio before (see
+// transform-elevator-drop-blank-rows.dwl)
+var allPaid = sizeOf(allRows filter (r) -> upper(trim((r."Paid Status" default "") as String)) != "P") == 0
 ---
 {
     Account__c: vars.accountId,

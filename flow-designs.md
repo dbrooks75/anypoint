@@ -2667,11 +2667,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
     AddCompanyFiles' File Write)
   → Transform Message (transform-company-lookup-elevator.dwl)   (groups company rows by recnumb + SourceFileType)
   → Set Variable: companyByKey = #[payload]
-  → File Read: <Output Data>\ElevatorServiceCompany\payment.csv (same connector/MIME settings as comp_lic.csv)
-  → Set Variable: paymentRows = #[output application/java --- payload]   (Java list, same reason as compLicRows)
-  → Logger: #["payment.csv rows read: " ++ (sizeOf(vars.paymentRows) as String)]
-  → Transform Message (transform-payment-lookup-elevator.dwl)   (groups vars.paymentRows by recnumb + SourceFileType)
-  → Set Variable: paymentsByKey = #[payload]
+  (payment.csv File Read and its paymentsByKey lookup removed 2026-12-22: nothing in this flow uses it, see Payments below)
   → File Read: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv (same connector/MIME settings as comp_lic.csv; added 2026-12-21, not built)
   → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (groups the rows by RECNUMB)
   → Set Variable: escLicenseByRecnumb = #[payload]
@@ -2849,21 +2845,21 @@ Sub-flow: AddContactElevatorServiceCo
 
 **Business License Application (designed 2026-10-19, confirmed 2026-10-20)** — `AddBLAElevatorServiceCo`, called from the main flow after the company-match Choice, gated only on `vars.accountId != null` (it doesn't need a company match; the Site address is just left blank without one). Business License, Assessment and AQR come next, one object at a time, after the BLA is confirmed (user, 2026-10-19).
 
-**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Kept for the BLA only (user, 2026-12-21)**: it drives the BLA's `ApplicationType`, `Status`, `AmountPaid` and `PaymentDaterec`, and the AQR date-question choice; it is no longer used for invoices. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
+**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Removed from the flow (user, 2026-12-22)**: its File Read, the `paymentsByKey` lookup and its Cleanup File Move are gone, and `transform-payment-lookup-elevator.dwl` and `transform-invoice-payments-elevator-comp-lic.dwl` are deleted (in git history). The import layer still writes `payment.csv`; this flow just doesn't read it. **No longer used by the BLA (user, 2026-12-22)**: `ESCLicenseFee` replaces it for every BLA payment rule (`Status`, `ApplicationType`, `AmountPaid`, `PaymentDaterec`) and the AQR date-question choice; it was already replaced for the invoices. Nothing in the service company flow reads `vars.paymentsByKey` any more. The text below describes the old payment.csv rules, kept for history; the BLA table now gives the ESCLicenseFee rules. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
 
 | Field | Source |
 |---|---|
 | `AccountId` | `vars.accountId` |
-| `Status` | `SourceFileType` Historical → `"Approved"`; Current → `"Approved"` if any payment has a 2026 `deposit_date`, else `"Draft"` |
-| `ApplicationType` | no matched payment row → `"New"`, else `"Renewal"` |
+| `Status` | `SourceFileType` Historical → `"Approved"`; Current → `"Approved"` if any of the company's `ESCLicenseFee` rows has a 2026 `Payment Received Date`, else `"Draft"` (user, 2026-12-22; was payment.csv `deposit_date`) |
+| `ApplicationType` | **Changed (user, 2026-12-22)**: `"Renewal"` when any of the company's `ESCLicenseFee` rows (matched on `RECNUMB`, `vars.escLicenseByRecnumb`) has a `Payment Received Date` in 2026 **and** `License Fee Type` = `Renewal` (trimmed, any case); otherwise `"New"`, including no fee rows. `escApplicationType` in `Utils.dwl`. (Was: any matched `payment.csv` row → Renewal.) |
 | `ApplicationCategory` | `"Basic"` (standard field, no `__c`) |
 | `Category` | `"License"` |
 | `AppliedDate` | placeholder `|1900-01-01T12:00:00Z|` for now (user, 2026-10-20) — the field is required; real source is an open question below |
 | Approved Date | `null` (left out of the transform, same result) |
 | `LicenseTypeId` | `vars.licenseTypeId`, from `InitLicenseTypeElevatorServiceCo` |
 | Fee Payment Required | `true` |
-| `AmountPaid` | `0` when Status is Draft (same as Petroleum; user, 2026-10-20); otherwise `amtreceived` of the payment with the latest `deposit_date`; `null` with no dated payment |
-| `PaymentDaterec` (Payment Date) | latest `deposit_date`; `null` when Status is Draft |
+| `AmountPaid` | `0` when Status is Draft (same as Petroleum; user, 2026-10-20); otherwise `Amount Received` of the `ESCLicenseFee` row with the latest `Payment Received Date` (user, 2026-12-22; `$` and `,` stripped, `feeAmount` in `Utils.dwl`); `null` with no dated payment |
+| `PaymentDaterec` (Payment Date) | latest `ESCLicenseFee` `Payment Received Date` (user, 2026-12-22); `null` when Status is Draft |
 | Payment Received Date | same rule as Payment Date — **left out**: field not found on the BLA in Salesforce (open question) |
 | `Trade__c` | `"Elevator"` |
 | `LicensePermitNameId` | not set at create — Updated to the Business License's Id once the BL is built, same as Jewelry/Petroleum (section 12; user, 2026-10-20) |
@@ -2984,7 +2980,7 @@ AQR fields: `AssessmentId` = `vars.assessmentId`, `AssessmentQuestionId` = the v
 **BLA `Omni_JSON_Data__c` (added and confirmed working in Studio 2026-10-22)** — same `AnswerList` JSON as the other work units (section 10). The answers are now worked out once, in a new first step of `AddBLAElevatorServiceCo` (`transform-aqr-questions-elevator-comp-lic.dwl` → `vars.aqrQuestions`), before the BLA transform; the BLA transform writes them into `Omni_JSON_Data__c`, and `transform-aqr-elevator-comp-lic.dwl` just maps the same list into the AQR creates.
 - All six questions are in the JSON, empty ones with `value: null`; the date answer is an ISO date string (`"2015-03-01"`).
 - `dataType` comes from the AQV query's `DataType`; `category` is `"General"`, same placeholder as the other units.
-- **Date question choice moved**: it runs before the BLA exists, so it can't read the BLA's `ApplicationType` any more. It uses the same rule directly — Renewal (`ESC_Date_Renewal_App_Received`) when the row has any matched payment.csv rows, else New (`ESC_Date_App_Received`). The `Set Variable: blaApplicationType` step is no longer needed and can be deleted in Studio.
+- **Date question choice moved**: it runs before the BLA exists, so it can't read the BLA's `ApplicationType` any more. It uses the same rule directly — Renewal (`ESC_Date_Renewal_App_Received`) when `escApplicationType` returns Renewal (the ESCLicenseFee rule above, user 2026-12-22; was any matched payment.csv row), else New (`ESC_Date_App_Received`). The `Set Variable: blaApplicationType` step is no longer needed and can be deleted in Studio.
 - No MultiSelect reshaping (the other units' `jsonValue` split on `"; "`): ESC Equipment Types is the only Multiselect question and it's empty. Add it if that question ever gets an answer.
 
 **ContentNote / ContentDocumentLink (designed and confirmed working in Studio 2026-10-22)** — last in `AddBLAElevatorServiceCo`'s `blaId != null` branch, after the AQRs; same shape as Petroleum/BiWeeklyPayroll (sections 6, 7). From the mapping spec (BHJ 2026.10.15): one note per BLA, each source field stored as its label, a colon and a space, then the source value if any.
@@ -2997,7 +2993,7 @@ AQR fields: `AssessmentId` = `vars.assessmentId`, `AssessmentQuestionId` = the v
 
 ContentDocumentLink: `ContentDocumentId` = `vars.contentNoteId`, `LinkedEntityId` = `vars.blaId`, `ShareType` `"V"`, `Visibility` `"InternalUsers"`. Transforms: `transform-contentnote-elevator-comp-lic.dwl`, `transform-contentdocumentlink-elevator-comp-lic.dwl`.
 
-> **Superseded (2026-12-16/21)**: the service company invoices now come from `ESCLicenseFee`/`ESCLateFee` (see "Service Company Invoices" below). This `payment.csv` invoice design and `transform-invoice-payments-elevator-comp-lic.dwl` are no longer used; kept here for history. `payment.csv` itself is still read, for the BLA only (see Payments above).
+> **Superseded (2026-12-16/21)**: the service company invoices now come from `ESCLicenseFee`/`ESCLateFee` (see "Service Company Invoices" below). This `payment.csv` invoice design is no longer used and `transform-invoice-payments-elevator-comp-lic.dwl` is deleted (2026-12-22); kept here for history. `payment.csv` is no longer read by this flow at all (see Payments above).
 
 **Invoices (designed 2026-10-21, confirmed working in Studio 2026-10-22)** — Invoice__c only for now; InvoiceLine__c and Payment__c are added after the Invoice is confirmed (user, 2026-10-21). New sub-flow `AddInvoiceElevatorServiceCo`, called from the main flow's per-row loop right after `AddBLAElevatorServiceCo`, gated on `vars.blaId != null` (moved out of the BLA sub-flow, user 2026-10-21, so that sub-flow stays BLA/License/Assessment only). `blaId` is reset to null at the start of `AddBLAElevatorServiceCo`, so a failed BLA can't pass the previous row's Id to the gate. Each account's invoices are still created right after its own BLA, rather than in a separate pass after the main loop like Jewelry/Petroleum.
 
@@ -3115,7 +3111,6 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
     When #[not (vars.flowStopped default false)]:
         → File Move: <Output Data>\ElevatorServiceCompany\comp_lic.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\company.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
-        → File Move: <Output Data>\ElevatorServiceCompany\payment.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv    → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
@@ -3193,6 +3188,21 @@ Fields 1–11 match `ESCLicenseFee`'s.
 **Grouping (drafted 2026-12-16, not built)**:
 - `transform-esc-fee-lookup-elevator.dwl`, run once per fee table after its File Read in the main flow → `vars.escLicenseByRecnumb`, `vars.escLateByRecnumb` (rows grouped by `RECNUMB`).
 - `transform-invoice-groups-elevator-comp-lic.dwl`, per company → the list of `{ invoiceNo, licenseRow, lateRows }` that `AddInvoiceElevatorServiceCo` For Eaches over (loop variable `invoiceGroup`), already in creation order.
+
+**`AddInvoiceElevatorServiceCo` sub-flow, new version (2026-12-21, not built)** — replaces the `payment.csv` version (superseded section above). Same call site and gate as before: from the main flow's per-row loop, right after `AddBLAElevatorServiceCo`, when `vars.blaId != null`. **Invoice__c only for now**: the old InvoiceLine__c/Payment__c steps are taken out, since their transforms still read `vars.paymentRow` (payment.csv columns) and the new InvoiceLine/Payment mapping isn't designed yet.
+```
+Sub-flow: AddInvoiceElevatorServiceCo
+→ Transform Message (transform-invoice-groups-elevator-comp-lic.dwl)   (this company's invoices, oldest first)
+→ Set Variable: invoiceGroups = #[payload]
+→ For Each (Collection: #[vars.invoiceGroups])
+    → Set Variable: invoiceGroup = #[payload]   (NOT row — vars.row is still the comp_lic row)
+    → Set Variable: invoiceId = #[null]
+    → Transform Message (transform-invoice-elevator-comp-lic.dwl)
+    → Salesforce Create Invoice__c (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+      object: "Invoice__c"; sets invoiceId] (SourceKeyName: "co_license_no", SourceKeyVal: vars.row.co_license_no)
+    (InvoiceLine__c / Payment__c: to be added once designed, gated on vars.invoiceId != null)
+```
+A company with no fee rows gets an empty list, so the For Each runs zero times and no Invoice is created; nothing is logged for that case.
 
 **Order (user, 2026-12-16)**: a company's Invoices are created in `Invoice Date` order, oldest first. The grouping transform sorts the groups by the same `Invoice Date` rule as `InvoiceDate__c`; a blank `Invoice Date` sorts by `Payment Received Date` instead, and a group with both blank sorts first (same 1/1/1900 default as the old invoices) — the blank-date handling is assumed, not yet confirmed.
 

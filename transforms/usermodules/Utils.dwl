@@ -110,6 +110,45 @@ fun streetFor(add1, add2, addressType) = do {
     else a2
 }
 
+// ---- Elevator service company fees (ESCLicenseFee / ESCLateFee) ------------------------------
+
+// Date text from the fee tables (Short Text columns, exact format not confirmed): accepts M/d/yyyy or
+// yyyy-MM-dd and ignores any time part after a space. Blank/null -> null. Same rule as the local copies
+// in transform-invoice-elevator-comp-lic.dwl and transform-invoice-groups-elevator-comp-lic.dwl.
+fun feeDate(s) = do {
+    var t = trim((s default "") as String)
+    var d = if (t == "") "" else (t splitBy " ")[0]
+    ---
+    if (d == "") null
+    else if (d contains "-") d as Date {format: "yyyy-MM-dd"}
+    else parseDate(d)
+}
+
+// Money text from the fee tables -> Number: trims, drops any "$" and "," first ("$1,240.00" -> 1240).
+// Blank/null -> null.
+fun feeAmount(s) = do {
+    var t = trim((s default "") as String) replace "$" with "" replace "," with ""
+    ---
+    if (t == "") null else t as Number
+}
+
+// Service company BLA ApplicationType (user, 2026-12-22): "Renewal" when any of the company's
+// ESCLicenseFee rows has a Payment Received Date in 2026 and License Fee Type "Renewal" (trimmed,
+// any case); otherwise "New" (including no 2026 payment, or no fee rows at all).
+// licenseByRecnumb = vars.escLicenseByRecnumb (transform-esc-fee-lookup-elevator.dwl), keyed the same way.
+fun escApplicationType(recnumb, licenseByRecnumb) = do {
+    var key = stripDecimal(trim((recnumb default "") as String))
+    var rows = (licenseByRecnumb default {})[key] default []
+    var renewals2026 = rows filter (r) -> do {
+        var d = feeDate(r."Payment Received Date")
+        ---
+        d != null and (d as String {format: "yyyy"}) == "2026"
+            and lower(trim((r."License Fee Type" default "") as String)) == "renewal"
+    }
+    ---
+    if (sizeOf(renewals2026) > 0) "Renewal" else "New"
+}
+
 // ---- properCase -------------------------------------------------------------------------------
 // Converts upper-case source text to proper case, word by word (words split on single spaces, so
 // spacing is preserved as-is):

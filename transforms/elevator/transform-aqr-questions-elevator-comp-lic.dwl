@@ -1,5 +1,5 @@
 %dw 2.0
-import recnumbKey, parseDate from usermodules::Utils
+import parseDate, escApplicationType from usermodules::Utils
 output application/java
 
 // The Elevator Service Company application's answers, computed once per row at the start of
@@ -11,11 +11,10 @@ output application/java
 //
 // Date App Received: two separate questions share that Name, so pick by the BLA's ApplicationType:
 // New -> ESC_Date_App_Received, Renewal -> ESC_Date_Renewal_App_Received. This runs before the BLA
-// transform, so ApplicationType is worked out here with the BLA's own rule: Renewal when the row
-// has any matched payment.csv rows, else New.
-var hasPayment = sizeOf(vars.paymentsByKey[recnumbKey(vars.row.recnumb, vars.row.SourceFileType)] default []) > 0
-
-var dateQuestionKey = if (hasPayment) "ESC_Date_Renewal_App_Received" else "ESC_Date_App_Received"
+// transform, so ApplicationType is worked out here with the BLA's own rule (escApplicationType in
+// Utils.dwl: a 2026 Payment Received Date with License Fee Type Renewal in ESCLicenseFee, user 2026-12-22).
+var dateQuestionKey = if (escApplicationType(vars.row.recnumb, vars.escLicenseByRecnumb) == "Renewal")
+    "ESC_Date_Renewal_App_Received" else "ESC_Date_App_Received"
 
 var questions = [
     { key: "ESC Equipment Types",        dateValue: null, responseText: null },   // Multiselect

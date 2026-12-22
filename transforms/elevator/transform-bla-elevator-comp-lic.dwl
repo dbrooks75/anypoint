@@ -1,26 +1,27 @@
 %dw 2.0
-import recnumbKey, streetFor, padZip, parseDate from usermodules::Utils
+import stripDecimal, streetFor, padZip, feeDate, feeAmount, escApplicationType from usermodules::Utils
 output application/java
 
 var coLicenseNo = vars.row.co_license_no default ""
 var hasCompany = vars.company != null
 
-// This row's payments from payment.csv (vars.paymentsByKey, see transform-payment-lookup-elevator.dwl),
-// matched on recnumb + SourceFileType. Every matched row counts as a payment for now (user, 2026-10-20;
-// may be narrowed later, e.g. by bill_or_pay).
-var payments = vars.paymentsByKey[recnumbKey(vars.row.recnumb, vars.row.SourceFileType)] default []
+// All payment rules come from ESCLicenseFee, not payment.csv (user, 2026-12-22). This company's license fee
+// rows (vars.escLicenseByRecnumb, transform-esc-fee-lookup-elevator.dwl), matched on RECNUMB only: the fee
+// table has no SourceFileType. A row counts as a payment when it has a Payment Received Date.
+var feeRows = (vars.escLicenseByRecnumb default {})[stripDecimal(trim((vars.row.recnumb default "") as String))] default []
 
-var hasPayment = sizeOf(payments) > 0
+// ApplicationType: Renewal for a 2026 payment with License Fee Type Renewal, else New (escApplicationType in Utils.dwl)
+var applicationType = escApplicationType(vars.row.recnumb, vars.escLicenseByRecnumb)
 
-// Payments with a deposit_date, for the date-based rules (latest payment, 2026 check)
-var datedPayments = payments filter (p) -> (p.deposit_date default "") != ""
+// Payments with a Payment Received Date, for the date-based rules (latest payment, 2026 check)
+var datedPayments = feeRows filter (r) -> feeDate(r."Payment Received Date") != null
 
 var latestPayment = if (sizeOf(datedPayments) > 0)
-        (datedPayments orderBy (p) -> parseDate(p.deposit_date))[-1]
+        (datedPayments orderBy (r) -> feeDate(r."Payment Received Date"))[-1]
     else null
 
-var has2026Payment = sizeOf(datedPayments filter (p) ->
-    (parseDate(p.deposit_date) as String {format: "yyyy"}) == "2026") > 0
+var has2026Payment = sizeOf(datedPayments filter (r) ->
+    (feeDate(r."Payment Received Date") as String {format: "yyyy"}) == "2026") > 0
 
 // Historical -> Approved; Current -> Approved only with a 2026 payment, else Draft
 var status =
@@ -28,8 +29,8 @@ var status =
     else if (has2026Payment) "Approved"
     else "Draft"
 
-// PaymentDaterec (and Payment Received Date, once found): max deposit_date, null when Draft
-var paymentDate = if (status == "Draft" or latestPayment == null) null else parseDate(latestPayment.deposit_date)
+// PaymentDaterec (and Payment Received Date, once found): latest Payment Received Date, null when Draft
+var paymentDate = if (status == "Draft" or latestPayment == null) null else feeDate(latestPayment."Payment Received Date")
 
 // Omni_JSON_Data__c: AnswerList JSON built from vars.aqrQuestions (transform-aqr-questions-elevator-comp-lic.dwl,
 // computed before this transform), same shape as the other work units (flow-designs.md section 10).
@@ -49,7 +50,7 @@ var omniJsonData = write(
 {
     AccountId: vars.accountId,
     Status: status,
-    ApplicationType: if (hasPayment) "Renewal" else "New",
+    ApplicationType: applicationType,
     ApplicationCategory: "Basic",
     Category: "License",
     // Placeholder (same as Petroleum): AppliedDate is required, real source still an open question
@@ -57,10 +58,9 @@ var omniJsonData = write(
     // Approved Date: null, so left out (same result as setting it to null)
     LicenseTypeId: vars.licenseTypeId,
     Fee_Payment_Required__c: true,
-    // 0 when Draft (same as Petroleum); otherwise amtreceived of the latest payment
+    // 0 when Draft (same as Petroleum); otherwise Amount Received of the latest payment
     AmountPaid: if (status == "Draft") 0
-                else if (latestPayment != null and (latestPayment.amtreceived default "") != "")
-                    latestPayment.amtreceived as Number
+                else if (latestPayment != null) feeAmount(latestPayment."Amount Received")
                 else null,
     PaymentDaterec: paymentDate,
     // Payment Received Date (same value as PaymentDaterec) left out: no such field found on the
