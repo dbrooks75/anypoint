@@ -125,9 +125,10 @@ fun feeDate(s) = do {
 }
 
 // Money text from the fee tables -> Number: trims, drops any "$" and "," first ("$1,240.00" -> 1240).
-// Blank/null -> null.
+// Blank/null -> null. Uses regex literals, not "$" in quotes: a quoted "$" failed to parse in Studio once
+// (flow-designs.md, "Unable to resolve reference of: '$'").
 fun feeAmount(s) = do {
-    var t = trim((s default "") as String) replace "$" with "" replace "," with ""
+    var t = trim((s default "") as String) replace /\$/ with "" replace /,/ with ""
     ---
     if (t == "") null else t as Number
 }
