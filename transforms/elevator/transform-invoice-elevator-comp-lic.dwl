@@ -5,7 +5,7 @@ output application/java
 // Invoice__c for the service company BLA, from ESCLicenseFee / ESCLateFee (user, 2026-12-16; replaces the
 // payment.csv version, which is in git history). In progress: more fields to follow from the user.
 //
-// vars.invoiceGroup is one invoice number's rows for this company (set inside the AddInvoiceElevatorServiceCo
+// vars.invoiceGroup is one invoice number's rows for this company (set inside the AddInvoiceElevatorServiceCoService
 // For Each over transform-invoice-groups-elevator-comp-lic.dwl): { invoiceNo, licenseRow, lateRows }. licenseRow is the
 // ESCLicenseFee row (null for a late-fee-only invoice); lateRows are the matching ESCLateFee rows.
 // The invoice-level values come from the license fee row, or the first late fee row when there isn't one.
