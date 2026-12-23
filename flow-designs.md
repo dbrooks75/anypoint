@@ -506,7 +506,7 @@ Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.<thing>Results
 SourceKeyName: "co_license_no",          // literal source column name: "jobno", "co_license_no", "recnumb", ...
 SourceKeyVal: vars.row.co_license_no,     // that column's value for this row
 ```
-Column order in the log CSV: `LogSeq, LoggedAt, SourceKeyName, SourceKeyVal, object, status, salesforce_id, error_code, error_message` (plus the `SandboxName`/`SFUserName`/`WorkUnit` columns appended at File Write). **`LogSeq` + `LoggedAt` (2026-10-17)**: every `logEntries` append also carries `LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"}` — the time that entry was logged, so each row has its own time. `LogSeq` (1, 2, 3, ...) is **not** stored on the entry; the Cleanup File Write numbers the entries as it writes them (`output application/csv quoteValues=true` script, see `CleanupElevatorServiceCo`), and moves `LogSeq` and `LoggedAt` to the first two columns regardless of where `LoggedAt` sits in each append (`{LogSeq: i + 1, LoggedAt: e.LoggedAt} ++ (e - "LoggedAt") ++ {...}`), so every row has the same column order — the CSV writer takes its columns from the first row. An append that forgets `LoggedAt` still writes, just with a blank time. This makes it explicit which column a given value came from, since flows like Elevator key rows by different columns (`co_license_no`, `recnumb`, ...) rather than one shared `jobno`. Run-level entries not tied to a row (e.g. a caught flow error) use `null` for both. **Jewelry, Petroleum and BiWeeklyPayroll are unchanged** — their existing flows keep `jobno`/`licenseno`/`RID` in the first column, so the templates above still show `jobno`. (The Postgres `import_log` table isn't in use — the JDBC connector was never installed — so the log CSV is the only record; if that table is ever revived, its `jobno` column would need replacing with these two.)
+Column order in the log CSV: `LogSeq, LoggedAt, SourceKeyName, SourceKeyVal, object, status, salesforce_id, error_code, error_message` (`ElevatorServiceCompanyFlow` adds `co_license_no` after `SourceKeyVal`, user 2026-12-23, see `CleanupElevatorServiceCo`; plus the `SandboxName`/`SFUserName`/`WorkUnit` columns appended at File Write). **`LogSeq` + `LoggedAt` (2026-10-17)**: every `logEntries` append also carries `LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"}` — the time that entry was logged, so each row has its own time. `LogSeq` (1, 2, 3, ...) is **not** stored on the entry; the Cleanup File Write numbers the entries as it writes them (`output application/csv quoteValues=true` script, see `CleanupElevatorServiceCo`), and moves `LogSeq` and `LoggedAt` to the first two columns regardless of where `LoggedAt` sits in each append (`{LogSeq: i + 1, LoggedAt: e.LoggedAt} ++ (e - "LoggedAt") ++ {...}`), so every row has the same column order — the CSV writer takes its columns from the first row. An append that forgets `LoggedAt` still writes, just with a blank time. This makes it explicit which column a given value came from, since flows like Elevator key rows by different columns (`co_license_no`, `recnumb`, ...) rather than one shared `jobno`. Run-level entries not tied to a row (e.g. a caught flow error) use `null` for both. **Jewelry, Petroleum and BiWeeklyPayroll are unchanged** — their existing flows keep `jobno`/`licenseno`/`RID` in the first column, so the templates above still show `jobno`. (The Postgres `import_log` table isn't in use — the JDBC connector was never installed — so the log CSV is the only record; if that table is ever revived, its `jobno` column would need replacing with these two.)
 
 ### Dependency Rules (gate downstream Creates with a Choice on the parent's Id)
 - **BLA required for**: Business License, Assessment, Assessment Question Response, and (later) Invoice → Invoice Line/Payment. If BLA fails, skip all of these for that row.
@@ -3100,8 +3100,17 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
     output application/csv quoteValues=true
     ---
     (vars.logEntries default []) map (e, i) ->
-        {LogSeq: i + 1, LoggedAt: e.LoggedAt} ++ (e - "LoggedAt") ++
+        {LogSeq: i + 1, LoggedAt: e.LoggedAt,
+         SourceKeyName: e.SourceKeyName, SourceKeyVal: e.SourceKeyVal,
+         co_license_no: e.co_license_no default
+             (if (e.SourceKeyName == "co_license_no") e.SourceKeyVal else null)} ++
+        (e - "LoggedAt" - "SourceKeyName" - "SourceKeyVal" - "co_license_no") ++
         {SandboxName: "dp04", SFUserName: "Andrew", WorkUnit: "Elevator - CompLic"}
+  (**`co_license_no` column (user, 2026-12-23)**: InvoiceLine__c and Payment__c entries use `Payment Tab Row`
+  as their source key and carry `co_license_no` as an extra field. The CSV writer takes its columns from the
+  first row, so the column is put on every row here, in a fixed spot after `SourceKeyVal`: entries keyed by
+  `co_license_no` get it copied from `SourceKeyVal`, and entries with neither get blank. The other appends
+  don't need changing.)
   (**Not `... as CSV`** — that fails in Studio with "unknown class CSV" (confirmed 2026-10-17); `as` only
   converts to DataWeave types like String/Number, not to a file format. The `output application/csv`
   line is what makes the result CSV text. Some older sections of this doc still show `as CSV` — treat
@@ -3191,7 +3200,7 @@ Fields 1–11 match `ESCLicenseFee`'s.
 - `transform-esc-fee-lookup-elevator.dwl`, run once per fee table after its File Read in the main flow → `vars.escLicenseByRecnumb`, `vars.escLateByRecnumb` (rows grouped by `RECNUMB`).
 - `transform-invoice-groups-elevator-comp-lic.dwl`, per company → the list of `{ invoiceNo, licenseRow, lateRows }` that `AddInvoiceElevatorServiceCoService` For Eaches over (loop variable `invoiceGroup`), already in creation order.
 
-**`AddInvoiceElevatorServiceCoService` sub-flow, new version (2026-12-21, not built)** — replaces the `payment.csv` version (superseded section above). Same call site and gate as before: from the main flow's per-row loop, right after `AddBLAElevatorServiceCoService`, when `vars.blaId != null`. **Invoice__c only for now**: the old InvoiceLine__c/Payment__c steps are taken out, since their transforms still read `vars.paymentRow` (payment.csv columns) and the new InvoiceLine/Payment mapping isn't designed yet.
+**`AddInvoiceElevatorServiceCoService` sub-flow, new version (2026-12-21, not built)** — replaces the `payment.csv` version (superseded section above). Same call site and gate as before: from the main flow's per-row loop, right after `AddBLAElevatorServiceCoService`, when `vars.blaId != null`. The old InvoiceLine__c/Payment__c steps were taken out (user removed that Choice in Studio, 2026-12-22), since their transforms read `vars.paymentRow` (payment.csv columns). The new Choice below replaces them (structure and logging decided 2026-12-23; mapping decided 2026-12-23, see the tables after the log step; transforms rewritten, not tested).
 ```
 Sub-flow: AddInvoiceElevatorServiceCoService
 → Transform Message (transform-invoice-groups-elevator-comp-lic.dwl)   (this company's invoices, oldest first)
@@ -3202,8 +3211,65 @@ Sub-flow: AddInvoiceElevatorServiceCoService
     → Transform Message (transform-invoice-elevator-comp-lic.dwl)
     → Salesforce Create Invoice__c (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
       object: "Invoice__c"; sets invoiceId] (SourceKeyName: "co_license_no", SourceKeyVal: vars.row.co_license_no)
-    (InvoiceLine__c / Payment__c: to be added once designed, gated on vars.invoiceId != null)
+    → Choice
+        When #[vars.invoiceId != null]:
+            → Transform Message (transform-invoiceline-elevator-comp-lic.dwl)   ({ records, srcKeys }: one line
+              per fee row, plus the delq_pmt late line)
+            → Set Variable: invoiceLineSrc = #[payload.srcKeys]
+            → Set Variable: logEntries = (vars.logEntries default []) ++ ((payload.warnings default []) map (w) -> {
+                  LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"},
+                  SourceKeyName: "Payment Tab Row", SourceKeyVal: w.key, co_license_no: vars.row.co_license_no,
+                  object: "InvoiceLine__c", status: "Warning - delq_pmt No Late Fee", salesforce_id: null,
+                  error_code: null, error_message: w.message })   (usually adds nothing)
+            → Salesforce Create InvoiceLine__c (Records: #[payload.records]) → [List log pattern → logEntries,
+              object: "InvoiceLine__c"; results in invoiceLineResults; per-record key below]
+            → Transform Message (transform-payment-elevator-comp-lic.dwl)   ({ records, srcKeys }: one Payment
+              per fee row)
+            → Set Variable: paymentSrc = #[payload.srcKeys]
+            → Salesforce Create Payment__c (Records: #[payload.records]) → [List log pattern → logEntries,
+              object: "Payment__c"; results in paymentResults; per-record key below]
+        Otherwise: (skip — Invoice failed, InvoiceLine/Payment not attempted)
 ```
+**InvoiceLine/Payment: one Create per list, logged per record (user, 2026-12-23)**. Salesforce returns one result per record, in the order sent, so each line and payment gets its own log entry. Records in a list don't roll back together: one failing doesn't stop the others. The source key is the fee row's **`Payment Tab Row`**, with `co_license_no` added as its own column (user, 2026-12-23). Each transform outputs `{ records, srcKeys }`: `records` is the list for the Create, and `srcKeys` is the matching list of each record's `Payment Tab Row`, in the same order (a Salesforce Create rejects unknown fields, so the key can't ride on the record itself). The log step pairs result `i` with `srcKeys[i]`. The delq_pmt late line shares its license row's `Payment Tab Row`; it's told apart by being the second InvoiceLine entry with that key. Log step (InvoiceLine shown; Payment is the same with `paymentResults`, `paymentSrc` and `"Payment__c"`):
+```
+Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.invoiceLineResults default []) map (r, i) -> {
+    LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"},
+    SourceKeyName: "Payment Tab Row",
+    SourceKeyVal: vars.invoiceLineSrc[i],
+    co_license_no: vars.row.co_license_no,
+    object: "InvoiceLine__c",
+    status: if (r.success) "Success" else "Failed",
+    salesforce_id: r.id,
+    error_code: r.errorCode,
+    error_message: r.errorMessage
+})
+```
+
+**InvoiceLine__c (user, 2026-12-23; not tested)** — `transform-invoiceline-elevator-comp-lic.dwl`, rewritten for the fee tables (the payment.csv version is in git history). Lines in order: the license fee row, its delq_pmt late line if any, then the late fee rows.
+
+| Field | Source |
+|---|---|
+| `Invoice__c` | `vars.invoiceId` |
+| `Quantity__c` | `1` |
+| `LineType__c` | `"Base Fee"` for the license fee row, `"Late Fee"` for late fee rows and the delq_pmt late line (user, 2026-12-23) |
+| `ProrateFactor__c` | `100` |
+| `UnitPrice__c` | `Amount To Convert` (user, 2026-12-23); blank → `0`. delq_pmt late line: `Amount Received` − `Amount Billed` |
+| `Notes__c` | `Location` |
+
+**Payment__c (user, 2026-12-23; not tested)** — `transform-payment-elevator-comp-lic.dwl`, rewritten the same way. One per fee row; a delq_pmt row gets one Payment of the full `Amount Received`.
+
+| Field | Source |
+|---|---|
+| `BusinessLicenseApplication__c` | `vars.blaId` |
+| `Invoice__c` | `vars.invoiceId` |
+| `Amount__c` | `Amount Received`; blank → `0` |
+| `PaymentDate__c` / `ReceiptDate__c` | `Payment Received Date`; blank → 1/1/1900 (user, 2026-12-23) |
+| `Payment_Status__c` | `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16); anything else → `"Sent"` (assumed) |
+| `Payment_Method__c` / `ReferenceNumber__c` | same rules as the old design: first filled of `check_no` → Check, `moneyord_no` → Money Order, `cashrecpt_no` → Cash, `credit_card` → Credit Card; reference = that number, decimal-stripped |
+| `Notes__c` | five lines as before: `Location`, `Deposit Voucher`, `Deposit Date`, `Delinquent`, `Printed Date` |
+
+**Payment table columns added to both fee CSVs (user, 2026-12-23, not yet done)**: the payment method and notes fields are in the `payment` table, so the user will join it onto `ESCLicenseFee` and `ESCLateFee` in Access by invoice number and add `check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date` (names assumed to match payment.csv). Until then they read as blank. If one invoice number matches more than one payment row, the join repeats the fee row, so check for that.
+
 A company with no fee rows gets an empty list, so the For Each runs zero times and no Invoice is created; nothing is logged for that case.
 
 **Order (user, 2026-12-16)**: a company's Invoices are created in `Invoice Date` order, oldest first. The grouping transform sorts the groups by the same `Invoice Date` rule as `InvoiceDate__c`; a blank `Invoice Date` sorts by `Payment Received Date` instead, and a group with both blank sorts first (same 1/1/1900 default as the old invoices) — the blank-date handling is assumed, not yet confirmed.
