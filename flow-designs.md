@@ -3283,6 +3283,46 @@ A company with no fee rows gets an empty list, so the For Each runs zero times a
 
 **Open (both tables)**: InvoiceLine__c / Payment__c mapping. `payment.csv` is no longer read (user, 2026-12-21): the BLA's Status, ApplicationType, AmountPaid and PaymentDaterec now come from `ESCLicenseFee`. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
+### Service Company Permit BLAs — `AddBLAElevatorServiceCoPermit` / `AddInvoiceElevatorServiceCoPermit` (started 2026-12-24)
+
+The Permit set of BLAs, Invoices, InvoiceLines and Payments (see Service vs Permit in the Naming note below). **New sources (user, 2026-12-24)**: `elevator.csv`, `PaymentSerialElevator.csv` and `ESCPermitFee.csv`, all read by `ElevatorServiceCompanyFlow` (each gets a Cleanup File Move).
+
+- **`elevator.csv`**: the same `elevator_Raw` export as the device flow (72 columns plus `SourceFileType`, all Short Text; column list in the import layer section). Re-checked from Design View 2026-12-24, unchanged.
+- **`PaymentSerialElevator.csv`**: Access table `PaymentSerialElevator` (user's casing, 2026-12-24). Definition from Design View (2026-12-24), 19 fields. **All columns changed to Short Text (user, 2026-12-24)**; the types below are the originals and no longer apply:
+
+| # | Field | Type | # | Field | Type |
+|---|---|---|---|---|---|
+| 1 | Payment Tab Row | Number | 11 | Serial No | Number |
+| 2 | Payment_Lic Row | Number | 12 | Serial Source | Short Text |
+| 3 | RECNUMB (Comp_Lic) | Number | 13 | Serials On Payment | Number |
+| 4 | Company Name | Short Text | 14 | Allocated Amount | Number |
+| 5 | Co License No | Number | 15 | Serial in Elevator? | Short Text |
+| 6 | Invoice No | Number | 16 | Elevator Records (COUNTIF) | Number |
+| 7 | Invoice Date | Date/Time | 17 | Elevator RECNUMB | Short Text |
+| 8 | Location | Short Text | 18 | Elevator Co License No | Short Text |
+| 9 | Amount Billed | Number | 19 | Result | Short Text |
+| 10 | new_install | Number | | | |
+
+  **Exported through the query `PaymentSerialElevatorOutput` (user, 2026-12-24)**, which renames the columns to plain names; the CSV is still `PaymentSerialElevator.csv`. CSV header, in order (`table field` → CSV column):
+
+| Table field | CSV column | Table field | CSV column |
+|---|---|---|---|
+| Payment Tab Row | `PaymentTabRow` | Serial No | `SerialNo` |
+| Payment_Lic Row | `PaymentLicRow` | Serial Source | `SerialSource` |
+| RECNUMB (Comp_Lic) | `RecnumbCompLic` | Serials On Payment | `SerialsOnPayment` |
+| Company Name | `CompanyName` | Allocated Amount | `AllocatedAmount` |
+| Co License No | `CoLicenseNo` | Serial in Elevator? | `SerialInElevator` |
+| Invoice No | `InvoiceNo` | Elevator Records (COUNTIF) | `ElevatorRecords` |
+| Invoice Date | `InvoiceDate` | Elevator RECNUMB | `ElevatorRecnumb` |
+| Location | `Location` | Elevator Co License No | `ElevatorCoLicenseNo` |
+| Amount Billed | `AmountBilled` | Result | `Result` |
+| new_install | `new_install` | | |
+
+  DataWeave reads these unquoted, e.g. `row.RecnumbCompLic`. (`ESCLicenseFee`/`ESCLateFee`/`ESCPermitFee` keep their spaced names.)
+- **`ESCPermitFee.csv`**: Access table `ESCPermitFee`. Definition from Design View (2026-12-24), 11 fields, all Short Text, no `SourceFileType`: `Payment Tab Row`, `RECNUMB`, `Company Name`, `Co License No`, `Invoice No`, `Invoice Date`, `Location`, `Amount Billed`, `Amount Received`, `Paid Status`, `Payment Received Date` — the same names and order as fields 1–11 of `ESCLicenseFee`/`ESCLateFee`, so `feeDate`/`feeAmount` and the Service invoice grouping rules can be reused. No `License Fee Type`, `Note` or `Amount To Convert`.
+
+**Open**: how the three sources relate (assumed: `PaymentSerialElevator` splits a payment across elevator serials, joined to `elevator` on `Serial No` = `serial_no`); whether `PaymentSerialElevator` is the `Annual_Fee_Payments_by_Serial` table listed for the device flow; how many Permit BLAs per company; BLA, Invoice, InvoiceLine and Payment field mapping; match key to the company.
+
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
 Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFlowCompLic`, renamed 2026-12-14). As with the other flows, each Access table is exported to CSV for Anypoint to read.
