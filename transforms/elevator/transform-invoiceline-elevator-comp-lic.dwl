@@ -20,7 +20,8 @@ var lic = g.licenseRow
 
 fun tabRow(r) = stripDecimal(trim((r."Payment Tab Row" default "") as String))
 
-// UnitPrice = Amount To Convert (user, 2026-12-23); blank -> 0, same as the old design
+// UnitPrice = Amount To Convert (user, 2026-12-23), including a delq_pmt row's Base Fee line (user, 2026-12-24);
+// blank -> 0, same as the old design
 fun line(r, lineType, price) = {
     Invoice__c: vars.invoiceId,
     Quantity__c: 1,

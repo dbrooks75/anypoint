@@ -3253,7 +3253,7 @@ Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.invoiceLineRes
 | `Quantity__c` | `1` |
 | `LineType__c` | `"Base Fee"` for the license fee row, `"Late Fee"` for late fee rows and the delq_pmt late line (user, 2026-12-23) |
 | `ProrateFactor__c` | `100` |
-| `UnitPrice__c` | `Amount To Convert` (user, 2026-12-23); blank → `0`. delq_pmt late line: `Amount Received` − `Amount Billed` |
+| `UnitPrice__c` | `Amount To Convert` (user, 2026-12-23); blank → `0`. Also for a delq_pmt row's Base Fee line (confirmed, user 2026-12-24). delq_pmt late line: `Amount Received` − `Amount Billed` |
 | `Notes__c` | `Location` |
 
 **Payment__c (user, 2026-12-23; not tested)** — `transform-payment-elevator-comp-lic.dwl`, rewritten the same way. One per fee row; a delq_pmt row gets one Payment of the full `Amount Received`.
