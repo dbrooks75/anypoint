@@ -2655,6 +2655,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → Flow Reference: InitAccountRecordTypeElevator   (sets vars.accountRecordTypeId, see Account mapping above)
   → Flow Reference: InitOwnerIdElevator   (sets vars.ownerId, see below)
   → Flow Reference: InitLicenseTypeElevatorServiceCo   (sets vars.licenseTypeId, see BLA below)
+  → Flow Reference: InitLicenseTypeVerticalDevice   (sets vars.licenseTypeIdVerticalDevice, see Permit BLAs below; added 2026-12-26)
   → Flow Reference: InitAssessmentQuestionVersionElevator   (sets vars.aqvMap, see AQR below)
   → File Read: <Output Data>\ElevatorServiceCompany\comp_lic.csv (MIME Type tab: application/csv, header = true; separator/quote left
     at defaults — the combine-export writes a normal comma-delimited, quoted CSV with a header row, unlike
@@ -2676,6 +2677,12 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → File Read: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv (same settings; added 2026-12-21, not built)
   → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (same transform, reused)
   → Set Variable: escLateByRecnumb = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv (same settings; added 2026-12-26, not built)
+  → Transform Message (transform-payment-serial-lookup-elevator.dwl)   (Result = "Found in Elevator" rows, grouped by RecnumbCompLic)
+  → Set Variable: permitSerialsByRecnumb = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv (same settings; added 2026-12-26, not built)
+  → Transform Message (transform-permit-fee-lookup-elevator.dwl)   (grouped by PaymentTabRow)
+  → Set Variable: escPermitFeeByTabRow = #[payload]
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
@@ -2705,6 +2712,8 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
                           When #[vars.blaId != null]:
                               → Flow Reference: AddInvoiceElevatorServiceCoService   (see Invoices below)
                           Otherwise: (skip — BLA failed, Invoices not attempted)
+                      → Flow Reference: AddBLAElevatorServiceCoPermit   (see Permit BLAs below; added 2026-12-26,
+                        not built — runs whether or not the Service BLA succeeded)
                   Otherwise: (skip — Account failed)
           Otherwise:
               → Set Variable: logEntries = (vars.logEntries default []) ++ [{
@@ -3124,6 +3133,8 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
         → File Move: <Output Data>\ElevatorServiceCompany\company.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv    → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
+        → File Move: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
+        → File Move: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
@@ -3321,7 +3332,51 @@ The Permit set of BLAs, Invoices, InvoiceLines and Payments (see Service vs Perm
   DataWeave reads these unquoted, e.g. `row.RecnumbCompLic`. (`ESCLicenseFee`/`ESCLateFee` keep their spaced names; `ESCPermitFee` is renamed the same way, see below.)
 - **`ESCPermitFee.csv`**: Access table `ESCPermitFee`. Definition from Design View (2026-12-24), 11 fields, all Short Text, no `SourceFileType`: `Payment Tab Row`, `RECNUMB`, `Company Name`, `Co License No`, `Invoice No`, `Invoice Date`, `Location`, `Amount Billed`, `Amount Received`, `Paid Status`, `Payment Received Date` — the same fields and order as fields 1–11 of `ESCLicenseFee`/`ESCLateFee`, so `feeDate`/`feeAmount` and the Service invoice grouping rules can be reused. No `License Fee Type`, `Note` or `Amount To Convert`. **Exported through the query `ESCPermitFeeOutput` (user, 2026-12-24)**, which renames the columns; the CSV is still `ESCPermitFee.csv`. CSV header, in order: `PaymentTabRow, RECNUMB, CompanyName, CoLicenseNo, InvoiceNo, InvoiceDate, Location, AmountBilled, AmountReceived, PaidStatus, PaymentReceivedDate` (`RECNUMB` and `Location` unchanged). So the Permit transforms use these names, not the spaced names the Service fee transforms use (e.g. `row.PaymentReceivedDate`, not `row."Payment Received Date"`).
 
-**Open**: how the three sources relate (assumed: `PaymentSerialElevator` splits a payment across elevator serials, joined to `elevator` on `Serial No` = `serial_no`); whether `PaymentSerialElevator` is the `Annual_Fee_Payments_by_Serial` table listed for the device flow; how many Permit BLAs per company; BLA, Invoice, InvoiceLine and Payment field mapping; match key to the company.
+**Permit BLA (user, 2026-12-26; transforms written, not built)** — **one Permit BLA per `PaymentSerialElevator` row with `Result` = `"Found in Elevator"`**, matched to the service company on `RecnumbCompLic` = `comp_lic.recnumb`. Its payment date comes from the `ESCPermitFee` row with the same `PaymentTabRow`.
+
+```
+Sub-flow: InitLicenseTypeVerticalDevice   (called right after InitLicenseTypeElevatorServiceCo)
+→ Salesforce Query: SELECT Id, Name FROM RegulatoryAuthorizationType
+      WHERE Name = 'Install/Modernize Vertical Device Permit' AND Application_Type__c = 'New'
+→ Set Variable: licenseTypeIdVerticalDevice = #[payload[0].Id]
+
+Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, after the Service BLA and invoices)
+→ Transform Message (transform-permit-rows-elevator-comp-lic.dwl)   (this company's permit rows; may be empty)
+→ Set Variable: permitRows = #[payload]
+→ For Each (Collection: #[vars.permitRows])
+    → Set Variable: permitRow = #[payload]   (NOT row — vars.row is still the comp_lic row)
+    → Set Variable: permitBlaId = #[null]
+    → Transform Message (transform-bla-permit-elevator-comp-lic.dwl)
+    → Salesforce Create BusinessLicenseApplication (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+      object: "BusinessLicenseApplication (Permit)"; sets permitBlaId]
+      (SourceKeyName: "SerialNo", SourceKeyVal: vars.permitRow.SerialNo, co_license_no: vars.row.co_license_no)
+    (AddInvoiceElevatorServiceCoPermit: to be added here, gated on vars.permitBlaId != null)
+```
+`permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
+
+| Field | Source |
+|---|---|
+| `AccountId` | `vars.accountId` |
+| `Status` | `"Approved"` |
+| `ApplicationType` | `"New"` |
+| `ApplicationCategory` | `"Basic"` |
+| `Category` | `"License"` |
+| `AppliedDate` | placeholder `|1900-01-01T12:00:00Z|`, same as the Service BLA (assumed: the field is required) |
+| `LicenseTypeId` | `vars.licenseTypeIdVerticalDevice` (`InitLicenseTypeVerticalDevice`) |
+| `Fee_Payment_Required__c` | `true` |
+| `AmountPaid` | `AllocatedAmount` (`feeAmount`) |
+| `PaymentDaterec` (Payment Date) and `Payment_Received_Date__c` | `ESCPermitFee.PaymentReceivedDate` of the row with the same `PaymentTabRow` (`feeDate`); null with no match |
+| `Trade__c` | `"Elevator"` |
+| `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | **not yet defined** (user, 2026-12-26) |
+| `OwnerId` | `vars.ownerId` |
+
+No `Description` for now (user, 2026-12-26).
+
+Transforms: `transform-payment-serial-lookup-elevator.dwl` and `transform-permit-fee-lookup-elevator.dwl` (main flow, once each), `transform-permit-rows-elevator-comp-lic.dwl` and `transform-bla-permit-elevator-comp-lic.dwl` (per company / per permit row). `elevator.csv` isn't read yet; it's expected to come in with the site address.
+
+**Permit BLAs also get (user, 2026-12-26)** a Business License, an Assessment with AQRs, a ContentNote, and Invoices / InvoiceLines / Payments (`AddInvoiceElevatorServiceCoPermit`), all keyed off `permitBlaId`. Not yet designed: each needs its mapping from the user.
+
+**Open**: site address; mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
