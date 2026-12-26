@@ -3376,7 +3376,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl` and `transform-permit
 
 **Permit BLAs also get (user, 2026-12-26)** a Business License, an Assessment with AQRs, a ContentNote, and Invoices / InvoiceLines / Payments (`AddInvoiceElevatorServiceCoPermit`), all keyed off `permitBlaId`. Not yet designed: each needs its mapping from the user.
 
-**Open**: site address; mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key.
+**Open**: site address; mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
