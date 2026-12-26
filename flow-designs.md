@@ -2677,13 +2677,13 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → File Read: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv (same settings; added 2026-12-21, not built)
   → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (same transform, reused)
   → Set Variable: escLateByRecnumb = #[payload]
-  → File Read: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv (same settings; added 2026-12-26, not built)
+  → File Read: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv (same settings; added 2026-12-26, in Studio 2026-12-26, not run)
   → Transform Message (transform-payment-serial-lookup-elevator.dwl)   (Result = "Found in Elevator" rows, grouped by RecnumbCompLic)
   → Set Variable: permitSerialsByRecnumb = #[payload]
-  → File Read: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv (same settings; added 2026-12-26, not built)
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv (same settings; added 2026-12-26, in Studio 2026-12-26, not run)
   → Transform Message (transform-permit-fee-lookup-elevator.dwl)   (grouped by PaymentTabRow)
   → Set Variable: escPermitFeeByTabRow = #[payload]
-  → File Read: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv (same settings; added 2026-12-26, not built)
+  → File Read: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv (same settings; added 2026-12-26, in Studio 2026-12-26, not run)
   → Transform Message (transform-location-map-lookup-elevator.dwl)   (one row per serial_no, first match)
   → Set Variable: locationBySerial = #[payload]
   → For Each (Collection: #[vars.compLicRows])
@@ -2716,7 +2716,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
                               → Flow Reference: AddInvoiceElevatorServiceCoService   (see Invoices below)
                           Otherwise: (skip — BLA failed, Invoices not attempted)
                       → Flow Reference: AddBLAElevatorServiceCoPermit   (see Permit BLAs below; added 2026-12-26,
-                        not built — runs whether or not the Service BLA succeeded)
+                        in Studio, not run — runs whether or not the Service BLA succeeded)
                   Otherwise: (skip — Account failed)
           Otherwise:
               → Set Variable: logEntries = (vars.logEntries default []) ++ [{
@@ -3336,7 +3336,7 @@ The Permit set of BLAs, Invoices, InvoiceLines and Payments (see Service vs Perm
   DataWeave reads these unquoted, e.g. `row.RecnumbCompLic`. (`ESCLicenseFee`/`ESCLateFee` keep their spaced names; `ESCPermitFee` is renamed the same way, see below.)
 - **`ESCPermitFee.csv`**: Access table `ESCPermitFee`. Definition from Design View (2026-12-24), 11 fields, all Short Text, no `SourceFileType`: `Payment Tab Row`, `RECNUMB`, `Company Name`, `Co License No`, `Invoice No`, `Invoice Date`, `Location`, `Amount Billed`, `Amount Received`, `Paid Status`, `Payment Received Date` — the same fields and order as fields 1–11 of `ESCLicenseFee`/`ESCLateFee`, so `feeDate`/`feeAmount` and the Service invoice grouping rules can be reused. No `License Fee Type`, `Note` or `Amount To Convert`. **Exported through the query `ESCPermitFeeOutput` (user, 2026-12-24)**, which renames the columns; the CSV is still `ESCPermitFee.csv`. CSV header, in order: `PaymentTabRow, RECNUMB, CompanyName, CoLicenseNo, InvoiceNo, InvoiceDate, Location, AmountBilled, AmountReceived, PaidStatus, PaymentReceivedDate` (`RECNUMB` and `Location` unchanged). So the Permit transforms use these names, not the spaced names the Service fee transforms use (e.g. `row.PaymentReceivedDate`, not `row."Payment Received Date"`).
 
-**Permit BLA (user, 2026-12-26; transforms written, not built)** — **one Permit BLA per `PaymentSerialElevator` row with `Result` = `"Found in Elevator"`**, matched to the service company on `RecnumbCompLic` = `comp_lic.recnumb`. Its payment date comes from the `ESCPermitFee` row with the same `PaymentTabRow`.
+**Permit BLA (user, 2026-12-26; built in Studio 2026-12-26 with InitLicenseTypeVerticalDevice, the three File Reads and Cleanup moves, and the site address; not yet run)** — **one Permit BLA per `PaymentSerialElevator` row with `Result` = `"Found in Elevator"`**, matched to the service company on `RecnumbCompLic` = `comp_lic.recnumb`. Its payment date comes from the `ESCPermitFee` row with the same `PaymentTabRow`.
 
 ```
 Sub-flow: InitLicenseTypeVerticalDevice   (called right after InitLicenseTypeElevatorServiceCo)
