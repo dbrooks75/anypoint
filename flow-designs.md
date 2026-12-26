@@ -2683,6 +2683,9 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → File Read: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv (same settings; added 2026-12-26, not built)
   → Transform Message (transform-permit-fee-lookup-elevator.dwl)   (grouped by PaymentTabRow)
   → Set Variable: escPermitFeeByTabRow = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv (same settings; added 2026-12-26, not built)
+  → Transform Message (transform-location-map-lookup-elevator.dwl)   (one row per serial_no, first match)
+  → Set Variable: locationBySerial = #[payload]
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
@@ -3135,6 +3138,7 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv    → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
         → File Move: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
+        → File Move: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
@@ -3367,16 +3371,18 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
 | `AmountPaid` | `AllocatedAmount` (`feeAmount`) |
 | `PaymentDaterec` (Payment Date) and `Payment_Received_Date__c` | `ESCPermitFee.PaymentReceivedDate` of the row with the same `PaymentTabRow` (`feeDate`); null with no match |
 | `Trade__c` | `"Elevator"` |
-| `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | **not yet defined** (user, 2026-12-26) |
+| `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | the elevator's converted location (spec BHJ 2026.12.07): the `ElevatorLocationMap` row whose `serial_no` = `SerialNo` (first match, user 2026-12-26) → `street_address`, `city`, `upper(state)`, `padZip(zip)`, `"US"`; all null with no match |
 | `OwnerId` | `vars.ownerId` |
 
 No `Description` for now (user, 2026-12-26).
 
-Transforms: `transform-payment-serial-lookup-elevator.dwl` and `transform-permit-fee-lookup-elevator.dwl` (main flow, once each), `transform-permit-rows-elevator-comp-lic.dwl` and `transform-bla-permit-elevator-comp-lic.dwl` (per company / per permit row). `elevator.csv` isn't read yet; it's expected to come in with the site address.
+Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fee-lookup-elevator.dwl` and `transform-location-map-lookup-elevator.dwl` (main flow, once each), `transform-permit-rows-elevator-comp-lic.dwl` and `transform-bla-permit-elevator-comp-lic.dwl` (per company / per permit row). `elevator.csv` isn't needed for the Permit BLA: the site address comes from `ElevatorLocationMap.csv`. The payment date stays joined on `PaymentTabRow` (user, 2026-12-26), though the spec says Invoice number.
 
 **Permit BLAs also get (user, 2026-12-26)** a Business License, an Assessment with AQRs, a ContentNote, and Invoices / InvoiceLines / Payments (`AddInvoiceElevatorServiceCoPermit`), all keyed off `permitBlaId`. Not yet designed: each needs its mapping from the user.
 
-**Open**: site address; mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
+**`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
+
+**Open**: mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
