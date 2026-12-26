@@ -2686,6 +2686,9 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → File Read: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv (same settings; added 2026-12-26, in Studio 2026-12-26, not run)
   → Transform Message (transform-location-map-lookup-elevator.dwl)   (one row per serial_no, first match)
   → Set Variable: locationBySerial = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\elevator.csv (same settings; added 2026-12-26, not built)
+  → Transform Message (transform-elevator-lookup-elevator.dwl)   (one row per serial_no, first match)
+  → Set Variable: elevatorBySerial = #[payload]
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
@@ -3139,6 +3142,7 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
         → File Move: <Output Data>\ElevatorServiceCompany\PaymentSerialElevator.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
         → File Move: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
+        → File Move: <Output Data>\ElevatorServiceCompany\elevator.csv     → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
@@ -3354,7 +3358,20 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
     → Salesforce Create BusinessLicenseApplication (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
       object: "BusinessLicenseApplication (Permit)"; sets permitBlaId]
       (SourceKeyName: "SerialNo", SourceKeyVal: vars.permitRow.SerialNo, co_license_no: vars.row.co_license_no)
-    (AddInvoiceElevatorServiceCoPermit: to be added here, gated on vars.permitBlaId != null)
+    → Choice
+        When #[vars.permitBlaId != null]:
+            → Set Variable: permitBusinessLicenseId = #[null]
+            → Transform Message (transform-business-license-permit-elevator-comp-lic.dwl)
+            → Salesforce Create BusinessLicense (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+              object: "BusinessLicense (Permit)"; sets permitBusinessLicenseId; same SerialNo key]
+            → Choice
+                When #[vars.permitBusinessLicenseId != null]:
+                    → Transform Message (transform-bla-permit-license-update-elevator.dwl)
+                    → Salesforce Update BusinessLicenseApplication (Records: #[[payload]]) → [Result & Log
+                      Pattern → logEntries, object: "BusinessLicenseApplication (Permit LicensePermitNameId)"]
+                Otherwise: (skip — Business License failed, LicensePermitNameId not set)
+            (Assessment / AQRs, ContentNote, AddInvoiceElevatorServiceCoPermit: to be added here)
+        Otherwise: (skip — Permit BLA failed)
 ```
 `permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
 
@@ -3376,13 +3393,30 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
 
 No `Description` for now (user, 2026-12-26).
 
-Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fee-lookup-elevator.dwl` and `transform-location-map-lookup-elevator.dwl` (main flow, once each), `transform-permit-rows-elevator-comp-lic.dwl` and `transform-bla-permit-elevator-comp-lic.dwl` (per company / per permit row). `elevator.csv` isn't needed for the Permit BLA: the site address comes from `ElevatorLocationMap.csv`. The payment date stays joined on `PaymentTabRow` (user, 2026-12-26), though the spec says Invoice number.
+Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fee-lookup-elevator.dwl` and `transform-location-map-lookup-elevator.dwl` (main flow, once each), `transform-permit-rows-elevator-comp-lic.dwl` and `transform-bla-permit-elevator-comp-lic.dwl` (per company / per permit row). The Permit BLA's site address comes from `ElevatorLocationMap.csv`; `elevator.csv` is read only for the Permit Business License's dates. The payment date stays joined on `PaymentTabRow` (user, 2026-12-26), though the spec says Invoice number.
 
 **Permit BLAs also get (user, 2026-12-26)** a Business License, an Assessment with AQRs, a ContentNote, and Invoices / InvoiceLines / Payments (`AddInvoiceElevatorServiceCoPermit`), all keyed off `permitBlaId`. Not yet designed: each needs its mapping from the user.
 
+**Permit Business License (spec BHJ 2026.11.30; user, 2026-12-26; not built)** — `transform-business-license-permit-elevator-comp-lic.dwl`, one per Permit BLA. API names reused from the Service Business License. Skipped (spec: nothing for conversion to set): Earliest Trigger Date, Insurance Policy Expiration Date, License Number, Trade, Verification Status.
+
+| Field | Source |
+|---|---|
+| `AccountId` | `vars.accountId` |
+| `Business_License_Application__c` | `vars.permitBlaId` |
+| `Name` | `"ESCPERMIT-"` + `SerialNo` zero-padded to 7 digits (`zeroPad`; user, 2026-12-26) |
+| `Legacy_License_Number__c` | `SerialNo` |
+| `RegulatoryAuthorizationTypeId` | `vars.licenseTypeIdVerticalDevice` (user, 2026-12-26; the spec's `'Elevator Service Company License'` not used) |
+| `Issue_Date__c` (Date) / `Expiration_Date__c` (DateTime) | `elevator.last_insp_date` as is (user, 2026-12-26), from the `elevator.csv` row with `serial_no` = `SerialNo` (first match) |
+| `PeriodStart` (DateTime) | `last_insp_date` minus one year (spec) |
+| `PeriodEnd` (DateTime) | `last_insp_date` minus one day (spec) |
+| `Status` | `"Active"` |
+| `OwnerId` | `vars.ownerId` |
+
+Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match → all four null. Then the Permit BLA's `LicensePermitNameId` is Updated to the Business License (`transform-bla-permit-license-update-elevator.dwl`, Permit variables so the Service ones aren't touched). `elevator.csv` is read in this flow for `last_insp_date` (user, 2026-12-26): File Read, `transform-elevator-lookup-elevator.dwl` → `vars.elevatorBySerial`, Cleanup File Move.
+
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
-**Open**: mappings for the Permit Business License, Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
+**Open**: mappings for the Permit Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
