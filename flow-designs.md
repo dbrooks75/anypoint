@@ -3403,7 +3403,12 @@ Sub-flow: AddInvoiceElevatorServiceCoPermit   (per Permit BLA; one Invoice, sinc
   object: "Invoice (Permit)"; sets permitInvoiceId; SerialNo key, co_license_no: vars.row.co_license_no]
 → Choice
     When #[vars.permitInvoiceId != null]:
-        (InvoiceLine and Payment: to be designed)
+        → Transform Message (transform-invoiceline-permit-elevator-comp-lic.dwl)   (one line)
+        → Salesforce Create InvoiceLine__c (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+          object: "InvoiceLine (Permit)"; SerialNo key]
+        → Transform Message (transform-payment-permit-elevator-comp-lic.dwl)   (one payment)
+        → Salesforce Create Payment__c (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+          object: "Payment (Permit)"; SerialNo key]
     Otherwise: (skip — Permit Invoice failed)
 ```
 `permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
@@ -3443,7 +3448,32 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 | `Legacy_Invoice_Number__c` | `InvoiceNo`, decimal-stripped; blank → null |
 | `OwnerId` | `vars.ownerId` |
 
-Permit InvoiceLine and Payment: not yet designed.
+**Permit InvoiceLine (spec BHJ 2026.12.14; user, 2026-12-27; not built)** — `transform-invoiceline-permit-elevator-comp-lic.dwl`, one per Permit Invoice. Not set: Invoice Line Name (autonumber), Amount (Salesforce formula `Quantity__c * UnitPrice__c`), Net Amount (formula), OwnerId (no such field).
+
+| Field | Source |
+|---|---|
+| `Invoice__c` | `vars.permitInvoiceId` |
+| `Quantity__c` | `1` |
+| `LineType__c` | `"Base Fee"` for now: the spec says Registration Fee, which isn't a picklist value yet (user, 2026-12-27; to change later) |
+| `ProrateFactor__c` | `100` |
+| `UnitPrice__c` | `AllocatedAmount` (`feeAmount`; blank → 0) |
+| `ReferenceNumber__c` | the one of `check_no` / `moneyord_no` / `cashrecpt_no` that isn't empty (decimal-stripped), null when all three are (user, 2026-12-27). From the payment table joined by invoice number: **to be added to `ESCPermitFee.csv` in Access**, read from the `ESCPermitFee` row with the same `PaymentTabRow` |
+| `Notes__c` | `Location` |
+
+**Permit Payment (spec; user, 2026-12-27; not built)** — `transform-payment-permit-elevator-comp-lic.dwl`, one per Permit Invoice. `f` below is the `ESCPermitFee` row with the same `PaymentTabRow`. Not set: Name (autonumber), OwnerId (no such field).
+
+| Field | Source |
+|---|---|
+| `BusinessLicenseApplication__c` | `vars.permitBlaId` |
+| `Invoice__c` | `vars.permitInvoiceId` |
+| `Amount__c` | `AllocatedAmount` (`feeAmount`; blank → 0) |
+| `PaymentDate__c`, `ReceiptDate__c` | `f.PaymentReceivedDate` (`feeDate`; blank → 1900-01-01, as Service) |
+| `Payment_Method__c` | first filled of `f.check_no` → Check, `moneyord_no` → Money Order, `cashrecpt_no` → Cash, `credit_card` → Credit Card; else null |
+| `Payment_Status__c` | `f.PaidStatus` `P` → `"Completed"`, anything else → `"Pending"` (user, 2026-12-27; Service uses Sent) |
+| `ReferenceNumber__c` | same as the Permit InvoiceLine |
+| `Notes__c` | five lines: Location (`Location`), Deposit Voucher, Deposit Date, Delinquent, Printed Date (`f.deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) |
+
+**Access (to do)**: join the payment table onto `ESCPermitFeeOutput` by invoice number, adding `check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`. Until then those read as blank.
 
 **Permit Business License (spec BHJ 2026.11.30; user, 2026-12-26; not built)** — `transform-business-license-permit-elevator-comp-lic.dwl`, one per Permit BLA. API names reused from the Service Business License. Skipped (spec: nothing for conversion to set): Earliest Trigger Date, Insurance Policy Expiration Date, License Number, Trade, Verification Status.
 
@@ -3503,7 +3533,7 @@ Names are unique, so the questions are looked up by Name. **All 18 get an AQR; e
 
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
-**Open**: Permit Assessment `EffectiveDateTime`; mappings for the Permit InvoiceLine and Payment; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
+**Open**: Permit Assessment `EffectiveDateTime`; `LineType__c` "Registration Fee" picklist value; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
