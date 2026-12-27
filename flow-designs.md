@@ -3534,6 +3534,8 @@ Names are unique, so the questions are looked up by Name. **All 18 get an AQR; e
 
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
+**Open**: Permit Assessment `EffectiveDateTime`; `LineType__c` "Registration Fee" picklist value; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
+
 ### Service Company OT and Reinspect invoices (spec BHJ 2026.12.18; user, 2026-12-27; not built, sources not yet defined)
 
 The spreadsheet's **4 ESC Reinspection Fee** and **5 ESC Overtime** tabs: one Invoice, one InvoiceLine and one Payment **per record**, tied to the Account (`RECNUMB` = `comp_lic.recnumb`, so `vars.accountId` inside the per-company loop) but **not to a BLA or BL**. The payment-table columns (`check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) come from a join with the payment table by invoice number, in Access, as for the other fee CSVs. **To do**: the Access tables / queries, CSV names and columns (incl. `overtime_hrs`), then the transforms and sub-flow. Hidden spreadsheet rows in these sections are ignored (user, 2026-12-27).
@@ -3578,8 +3580,6 @@ Not set: Invoice Line Name (autonumber), Amount / Net Amount (formulas). Overtim
 | `Payment_Status__c` | Paid Status `P` → `"Completed"`; blank with a Deposit Date → `"Completed"`; anything else → `"Pending"` (as the Permit payments; user, 2026-12-27) |
 
 Not set: Name (autonumber).
-
-**Open**: Permit Assessment `EffectiveDateTime`; `LineType__c` "Registration Fee" picklist value; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 
