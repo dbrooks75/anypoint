@@ -3357,7 +3357,7 @@ Sub-flow: InitLicenseTypeVerticalDevice   (called right after InitLicenseTypeEle
       WHERE Name = 'Install/Modernize Vertical Device Permit' AND Application_Type__c = 'New'
 → Set Variable: licenseTypeIdVerticalDevice = #[payload[0].Id]
 
-Sub-flow: InitAssessmentQuestionVersionVerticalDevice   (called after InitAssessmentQuestionVersionElevator; added 2026-12-27)
+Sub-flow: InitAssessmentQuestionVersionVerticalDevice   (called after InitAssessmentQuestionVersionElevator; added 2026-12-27, in Studio 2026-12-27, not run)
 → Salesforce Query:
     SELECT Id, Name, QuestionText, DataType, VersionNumber, AssessmentQuestion.DeveloperName
     FROM AssessmentQuestionVersion
@@ -3502,7 +3502,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 
 Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match → all four null. Then the Permit BLA's `LicensePermitNameId` is Updated to the Business License (`transform-bla-permit-license-update-elevator.dwl`, Permit variables so the Service ones aren't touched). `elevator.csv` is read in this flow for `last_insp_date` (user, 2026-12-26): File Read, `transform-elevator-lookup-elevator.dwl` → `vars.elevatorBySerial`, Cleanup File Move.
 
-**Permit Assessment (spec BHJ 2026.11.30; user, 2026-12-26; not built)** — `transform-assessment-permit-elevator-comp-lic.dwl`, one per Permit BLA, in the `permitBlaId != null` branch after the Business License (runs whether or not the Business License succeeded, same as Service).
+**Permit Assessment (spec BHJ 2026.11.30; user, 2026-12-26; in Studio 2026-12-27, run not confirmed)** — `transform-assessment-permit-elevator-comp-lic.dwl`, one per Permit BLA, in the `permitBlaId != null` branch after the Business License (runs whether or not the Business License succeeded, same as Service).
 
 | Field | Source |
 |---|---|
