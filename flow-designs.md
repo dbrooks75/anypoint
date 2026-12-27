@@ -2689,6 +2689,12 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → File Read: <Output Data>\ElevatorServiceCompany\elevator.csv (same settings; added 2026-12-26, not built)
   → Transform Message (transform-elevator-lookup-elevator.dwl)   (one row per serial_no, first match)
   → Set Variable: elevatorBySerial = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCOvertime.csv (same settings; added 2026-12-27)
+  → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (reused, grouped by RECNUMB)
+  → Set Variable: escOvertimeByRecnumb = #[payload]
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCReinspectionFee.csv (same settings; added 2026-12-27)
+  → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (reused, grouped by RECNUMB)
+  → Set Variable: escReinspectionByRecnumb = #[payload]
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
@@ -2720,6 +2726,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
                           Otherwise: (skip — BLA failed, Invoices not attempted)
                       → Flow Reference: AddBLAElevatorServiceCoPermit   (see Permit BLAs below; added 2026-12-26,
                         in Studio, not run — runs whether or not the Service BLA succeeded)
+                      → Flow Reference: AddInvoiceElevatorServiceCoOTReinspect   (see OT and Reinspect below; added 2026-12-27, not built)
                   Otherwise: (skip — Account failed)
           Otherwise:
               → Set Variable: logEntries = (vars.logEntries default []) ++ [{
@@ -3143,6 +3150,8 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
         → File Move: <Output Data>\ElevatorServiceCompany\ESCPermitFee.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
         → File Move: <Output Data>\ElevatorServiceCompany\ElevatorLocationMap.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
         → File Move: <Output Data>\ElevatorServiceCompany\elevator.csv     → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-26)
+        → File Move: <Output Data>\ElevatorServiceCompany\ESCOvertime.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-27)
+        → File Move: <Output Data>\ElevatorServiceCompany\ESCReinspectionFee.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-27)
     Otherwise: (flow stopped on an error — leave the files in <Output Data>\ElevatorServiceCompany\ for investigation/rerun)
 ```
 The flow error handler calls this same Cleanup, so it first sets `flowStopped = true`; otherwise a failed run would move the files away like a completed one. Every new source file this flow reads gets its own File Move here.
@@ -3536,9 +3545,34 @@ Names are unique, so the questions are looked up by Name. **All 18 get an AQR; e
 
 **Open**: Permit Assessment `EffectiveDateTime`; `LineType__c` "Registration Fee" picklist value; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
-### Service Company OT and Reinspect invoices (spec BHJ 2026.12.18; user, 2026-12-27; not built, sources not yet defined)
+### Service Company OT and Reinspect invoices (spec BHJ 2026.12.18; user, 2026-12-27; transforms written, not built)
 
-The spreadsheet's **4 ESC Reinspection Fee** and **5 ESC Overtime** tabs: one Invoice, one InvoiceLine and one Payment **per record**, tied to the Account (`RECNUMB` = `comp_lic.recnumb`, so `vars.accountId` inside the per-company loop) but **not to a BLA or BL**. The payment-table columns (`check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) come from a join with the payment table by invoice number, in Access, as for the other fee CSVs. **To do**: the Access tables / queries, CSV names and columns (incl. `overtime_hrs`), then the transforms and sub-flow. Hidden spreadsheet rows in these sections are ignored (user, 2026-12-27).
+The spreadsheet's **4 ESC Reinspection Fee** and **5 ESC Overtime** tabs: one Invoice, one InvoiceLine and one Payment **per record**, tied to the Account (`RECNUMB` = `comp_lic.recnumb`, so `vars.accountId` inside the per-company loop) but **not to a BLA or BL**. The payment-table columns (`check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) come from a join with the payment table by invoice number, in Access, as for the other fee CSVs. Hidden spreadsheet rows in these sections are ignored (user, 2026-12-27).
+
+**Sources (2026-12-27)**: Access queries `ESCOvertimeOutput` and `ESCReinspectionFeeOutput` → `ESCOvertime.csv` and `ESCReinspectionFee.csv`, with renamed columns (`PaymentTabRow`, `RECNUMB`, `CompanyName`, `CoLicenseNo`, `InvoiceNo`, `InvoiceDate`, `Location`, `AmountBilled`, `AmountReceived`, `PaidStatus`, `PaymentReceivedDate`; Overtime also `overtime_hrs`, `misc_bill_amt`, `OvertimeTrigger`) plus the eight payment columns. `payment.invoice_no` has no duplicates (user ran the check, 2026-12-27). `misc_bill_amt` and `OvertimeTrigger` aren't mapped. Each CSV is read in the main flow before the For Each, grouped by `RECNUMB` with `transform-esc-fee-lookup-elevator.dwl` → `vars.escOvertimeByRecnumb` / `vars.escReinspectionByRecnumb`, and moved to `Processed\` in Cleanup.
+
+Transforms: `transform-ot-reinspect-rows-elevator-comp-lic.dwl`, `transform-invoice-ot-reinspect-elevator-comp-lic.dwl`, `transform-invoiceline-ot-reinspect-elevator-comp-lic.dwl`, `transform-payment-ot-reinspect-elevator-comp-lic.dwl`.
+
+```
+Sub-flow: AddInvoiceElevatorServiceCoOTReinspect   (main flow, inside the accountId != null gate, after AddBLAElevatorServiceCoPermit)
+→ Transform Message (transform-ot-reinspect-rows-elevator-comp-lic.dwl)   (this company's rows, oldest first; may be empty)
+→ Set Variable: otReinspectRows = #[payload]
+→ For Each (Collection: #[vars.otReinspectRows])
+    → Set Variable: otReinspectRow = #[payload]   (NOT row — vars.row is still the comp_lic row)
+    → Set Variable: otReinspectInvoiceId = #[null]
+    → Transform Message (transform-invoice-ot-reinspect-elevator-comp-lic.dwl)
+    → Salesforce Create Invoice__c (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+      object: "Invoice (" ++ feeType ++ ")"; sets otReinspectInvoiceId]
+      (SourceKeyName: "PaymentTabRow", SourceKeyVal: vars.otReinspectRow.fee.PaymentTabRow, co_license_no: vars.row.co_license_no)
+    → Choice
+        When #[vars.otReinspectInvoiceId != null]:
+            → Transform Message (transform-invoiceline-ot-reinspect-elevator-comp-lic.dwl)
+            → Salesforce Create InvoiceLine__c (Records: #[[payload]]) → [Result & Log Pattern, object: "InvoiceLine (<feeType>)"; same key]
+            → Set Variable: logEntries   (adds "Warning - Overtime Amount" when otReinspectRow.warning != null)
+            → Transform Message (transform-payment-ot-reinspect-elevator-comp-lic.dwl)
+            → Salesforce Create Payment__c (Records: #[[payload]]) → [Result & Log Pattern, object: "Payment (<feeType>)"; same key]
+        Otherwise: (skip — Invoice failed)
+```
 
 **Invoice**
 
@@ -3566,7 +3600,7 @@ Not set: Balance Due (formula), Fee Breakdown (no samples), Name (autonumber), P
 | `ReferenceNumber__c` | as the Permit InvoiceLine (check_no, else moneyord_no, else cashrecpt_no) |
 | `Notes__c` | `location` |
 
-Not set: Invoice Line Name (autonumber), Amount / Net Amount (formulas). Overtime: if Amount Received isn't 125 × `overtime_hrs` the invoice won't balance; a log warning for that is proposed, not decided.
+Not set: Invoice Line Name (autonumber), Amount / Net Amount (formulas). Overtime: if Amount Received isn't 125 × `overtime_hrs` the invoice won't balance; `Warning - Overtime Amount` is logged for paid rows (proposed, not confirmed; leave out its Set Variable to drop it). Reinspection: an unpaid row with no Amount Received gets a $0 line (spec as written; open whether to use Amount Billed).
 
 **Payment**
 
