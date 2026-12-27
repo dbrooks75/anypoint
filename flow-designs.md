@@ -3370,7 +3370,11 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
                     → Salesforce Update BusinessLicenseApplication (Records: #[[payload]]) → [Result & Log
                       Pattern → logEntries, object: "BusinessLicenseApplication (Permit LicensePermitNameId)"]
                 Otherwise: (skip — Business License failed, LicensePermitNameId not set)
-            (Assessment / AQRs, ContentNote, AddInvoiceElevatorServiceCoPermit: to be added here)
+            → Set Variable: permitAssessmentId = #[null]
+            → Transform Message (transform-assessment-permit-elevator-comp-lic.dwl)
+            → Salesforce Create Assessment (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
+              object: "Assessment (Permit)"; sets permitAssessmentId; same SerialNo key]
+            (AQRs gated on permitAssessmentId, ContentNote, AddInvoiceElevatorServiceCoPermit: to be added here)
         Otherwise: (skip — Permit BLA failed)
 ```
 `permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
@@ -3414,9 +3418,23 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 
 Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match → all four null. Then the Permit BLA's `LicensePermitNameId` is Updated to the Business License (`transform-bla-permit-license-update-elevator.dwl`, Permit variables so the Service ones aren't touched). `elevator.csv` is read in this flow for `last_insp_date` (user, 2026-12-26): File Read, `transform-elevator-lookup-elevator.dwl` → `vars.elevatorBySerial`, Cleanup File Move.
 
+**Permit Assessment (spec BHJ 2026.11.30; user, 2026-12-26; not built)** — `transform-assessment-permit-elevator-comp-lic.dwl`, one per Permit BLA, in the `permitBlaId != null` branch after the Business License (runs whether or not the Business License succeeded, same as Service).
+
+| Field | Source |
+|---|---|
+| `AccountId` | `vars.accountId` |
+| `BusinessLicenseApplication__c` | `vars.permitBlaId` |
+| `AssessmentStatus` | `"Completed"` |
+| `Name` | `"Universal License Assessment"` |
+| `Type` | `"LicensingAndPermitting"` |
+| `Comments` (standard, no `__c`) | two lines, `hoist_size: <value>` and `gov_size: <value>`, from the `elevator.csv` row for `SerialNo` (user, 2026-12-26; more fields may be added). No other work unit sets Assessment `Comments` |
+| `OwnerId` | `vars.ownerId` |
+
+`EffectiveDateTime` is left out: not in the Permit spec (Service uses `date_first_issued`); open.
+
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
-**Open**: mappings for the Permit Assessment, AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
+**Open**: Permit Assessment `EffectiveDateTime`; mappings for the Permit AQRs, ContentNote and invoices; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
 ### Elevator Devices Load Flow — `ElevatorDeviceFlow` (started 2026-12-14)
 

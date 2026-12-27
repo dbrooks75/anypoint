@@ -1,0 +1,27 @@
+%dw 2.0
+import stripDecimal from usermodules::Utils
+output application/java
+
+// Permit Assessment, one per Permit BLA (spec BHJ 2026.11.30; user, 2026-12-26). Runs inside the
+// AddBLAElevatorServiceCoPermit For Each when vars.permitBlaId != null. API names reused from the Service
+// Assessment (transform-assessment-elevator-comp-lic.dwl), plus Comments (standard field, no __c).
+var serialNo = stripDecimal(trim((vars.permitRow.SerialNo default "") as String))
+var elev = (vars.elevatorBySerial default {})[serialNo]
+
+// Comments: hoist_size and gov_size from the elevator row (user, 2026-12-26; more fields may follow),
+// one "label: value" line each, value blank when the source is blank or there's no elevator match.
+var comments = [
+    "hoist_size: " ++ ((elev.hoist_size default "") as String),
+    "gov_size: " ++ ((elev.gov_size default "") as String)
+] joinBy "\n"
+---
+{
+    AccountId: vars.accountId,
+    BusinessLicenseApplication__c: vars.permitBlaId,
+    AssessmentStatus: "Completed",
+    Name: "Universal License Assessment",
+    Type: "LicensingAndPermitting",
+    Comments: comments,
+    // EffectiveDateTime: not in the Permit spec; left out until the user decides (Service uses date_first_issued)
+    OwnerId: vars.ownerId
+}
