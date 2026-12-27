@@ -15,6 +15,20 @@ var paymentDate = feeDate(feeRow.PaymentReceivedDate)
 // SerialNo (vars.locationBySerial, transform-location-map-lookup-elevator.dwl; first match). All null with no match.
 var loc = (vars.locationBySerial default {})[stripDecimal(trim((p.SerialNo default "") as String))]
 var hasLoc = loc != null
+
+// Omni_JSON_Data__c: AnswerList JSON built from vars.permitAqrQuestions (computed before this transform),
+// same shape as the Service BLA (user, 2026-12-27). Dates as ISO strings; empty answers included as null.
+var omniJsonData = write(
+    { AnswerList: (vars.permitAqrQuestions default []) map (q) -> {
+        value: q.value,
+        dataType: q.dataType,
+        answeredIndex: q.answeredIndex,
+        category: q.category,
+        questionText: q.questionText,
+        versionId: q.versionId
+    }},
+    "application/json"
+)
 ---
 {
     AccountId: vars.accountId,
@@ -31,6 +45,7 @@ var hasLoc = loc != null
     PaymentDaterec: paymentDate,
     Payment_Received_Date__c: paymentDate,
     Trade__c: "Elevator",
+    Omni_JSON_Data__c: omniJsonData,
     // No Description for now (user, 2026-12-26)
     SiteStreet: if (hasLoc) loc.street_address else null,
     SiteCity: if (hasLoc) loc.city else null,

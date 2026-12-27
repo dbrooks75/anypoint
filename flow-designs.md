@@ -3348,13 +3348,24 @@ Sub-flow: InitLicenseTypeVerticalDevice   (called right after InitLicenseTypeEle
       WHERE Name = 'Install/Modernize Vertical Device Permit' AND Application_Type__c = 'New'
 → Set Variable: licenseTypeIdVerticalDevice = #[payload[0].Id]
 
+Sub-flow: InitAssessmentQuestionVersionVerticalDevice   (called after InitAssessmentQuestionVersionElevator; added 2026-12-27)
+→ Salesforce Query:
+    SELECT Id, Name, QuestionText, DataType, VersionNumber, AssessmentQuestion.DeveloperName
+    FROM AssessmentQuestionVersion
+    WHERE Name LIKE 'VDEV%' AND Status = 'Active'
+    ORDER BY Name, VersionNumber
+→ Transform Message (transform-aqv-lookup-elevator.dwl — reused; keyed by Name and DeveloperName, latest version wins)
+→ Set Variable: aqvMapVerticalDevice = #[payload]
+
 Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, after the Service BLA and invoices)
 → Transform Message (transform-permit-rows-elevator-comp-lic.dwl)   (this company's permit rows; may be empty)
 → Set Variable: permitRows = #[payload]
 → For Each (Collection: #[vars.permitRows])
     → Set Variable: permitRow = #[payload]   (NOT row — vars.row is still the comp_lic row)
     → Set Variable: permitBlaId = #[null]
-    → Transform Message (transform-bla-permit-elevator-comp-lic.dwl)
+    → Transform Message (transform-aqr-questions-permit-elevator-comp-lic.dwl)   (the 18 VDEV answers)
+    → Set Variable: permitAqrQuestions = #[payload]
+    → Transform Message (transform-bla-permit-elevator-comp-lic.dwl)   (reads vars.permitAqrQuestions for Omni_JSON_Data__c)
     → Salesforce Create BusinessLicenseApplication (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
       object: "BusinessLicenseApplication (Permit)"; sets permitBlaId]
       (SourceKeyName: "SerialNo", SourceKeyVal: vars.permitRow.SerialNo, co_license_no: vars.row.co_license_no)
@@ -3374,7 +3385,13 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
             → Transform Message (transform-assessment-permit-elevator-comp-lic.dwl)
             → Salesforce Create Assessment (Records: #[[payload]]) → [Result & Log Pattern → logEntries,
               object: "Assessment (Permit)"; sets permitAssessmentId; same SerialNo key]
-            (AQRs gated on permitAssessmentId, ContentNote, AddInvoiceElevatorServiceCoPermit: to be added here)
+            → Choice
+                When #[vars.permitAssessmentId != null]:
+                    → Transform Message (transform-aqr-permit-elevator-comp-lic.dwl — list of 18, mapped from vars.permitAqrQuestions)
+                    → Salesforce Create AssessmentQuestionResponse (Records: #[payload]) → [List log pattern →
+                      logEntries, object: "AssessmentQuestionResponse (Permit)"; SerialNo key]
+                Otherwise: (skip — Permit Assessment failed)
+            (ContentNote, AddInvoiceElevatorServiceCoPermit: to be added here)
         Otherwise: (skip — Permit BLA failed)
 ```
 `permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
@@ -3392,6 +3409,7 @@ Sub-flow: AddBLAElevatorServiceCoPermit   (from the main flow's accountId gate, 
 | `AmountPaid` | `AllocatedAmount` (`feeAmount`) |
 | `PaymentDaterec` (Payment Date) and `Payment_Received_Date__c` | `ESCPermitFee.PaymentReceivedDate` of the row with the same `PaymentTabRow` (`feeDate`); null with no match |
 | `Trade__c` | `"Elevator"` |
+| `Omni_JSON_Data__c` | AnswerList JSON from `vars.permitAqrQuestions`, same shape as the Service BLA (user, 2026-12-27) |
 | `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | the elevator's converted location (spec BHJ 2026.12.07): the `ElevatorLocationMap` row whose `serial_no` = `SerialNo` (first match, user 2026-12-26) → `street_address`, `city`, `upper(state)`, `padZip(zip)`, `"US"`; all null with no match |
 | `OwnerId` | `vars.ownerId` |
 
@@ -3431,6 +3449,31 @@ Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match �
 | `OwnerId` | `vars.ownerId` |
 
 `EffectiveDateTime` is left out: not in the Permit spec (Service uses `date_first_issued`); open.
+
+**Permit AQRs (spec BHJ 2026.11.30 / 2026.12.14; in design 2026-12-27)** — one AQR per VDEV question, linked to the Permit Assessment. Active `VDEV` questions in dp04 (Workbench, 2026-12-27: `SELECT ... FROM AssessmentQuestionVersion WHERE Name LIKE 'VDEV%' AND Status = 'Active'`), 18 rows:
+
+| Name | QuestionText | DataType | Spec item / proposed answer |
+|---|---|---|---|
+| VDEV Equipment Type | Equipment Type being Installed or Modernized | Select (Dumbwaiter, Elevator, Escalator, Inclined Stairlift, Inclined Platform Lift, LULA, Material Lift, Moving Walk, Vertical Platform Lift, VRC, Other) | not in spec |
+| VDEV Number of Landings | VDEV Number of Landings | TextArea | not in spec (spec puts Number of Landings under Hoistway Data) |
+| VDEV General Data | General Data | TextArea | not in spec |
+| VDEV Remarks | Remarks | TextArea | Remarks (spec says Checkbox); no source |
+| VDEV Date App Received | Date Application Received | Date | DateValue = ESCPermitFee `PaymentReceivedDate` |
+| VDEV Serial Number | Mfg. Serial Number | Text | Mfg. Serial Number; no source in spec |
+| VDEV Device Type Other | Device Type Other | Text | not in spec |
+| VDEV Manufacturer | Name of Manufacturer | Text | Name of Manufacturer; no source in spec |
+| VDEV Contract | Contract | TextArea | Contract; no source |
+| VDEV Device Type | Device Type | Select (Dumbwaiter, Escalator, Freight, Inclined Platform Lift, Inclined Stairlift, LULA, Material Lift, Moving Walk, Passenger, Vertical Platform Lift, VRC, Other) | `mach_type` |
+| VDEV Elv Num | Elevator Number | Integer | not mapped (spec) |
+| VDEV Hoistway Data | Hoistway Data | TextArea | Number of Landings: `no_entrances`; Depth of Pit: `pit_depth` |
+| VDEV Machine Room Data | Machine Room Data | TextArea | Location of Machine Room: `accessibility` |
+| VDEV Car Platform Data | Car Platform Data | TextArea | Capacity: `carry_capacity`; Contract Speed: `car_speed`; Total Car Travel (Feet): `height`; Type of Car Gate or Door: `landing_gate` |
+| VDEV Safety Equipment Data | Safety Equipment Data | TextArea | Type of Safety Device: `typ_safety_dev`; Location: `loc_safety_dev`; Governor Tripping Speed: `overspeed_gov`; Governor Switch Trips at: `trip_at` |
+| VDEV Drive Machine Data | Drive Machine Data | TextArea | Type: `mach_type`; Form of Drive: `form_of_drive` (spec: form_of_device); Voltage - AC or DC: `current_acdc` |
+| VDEV Hydraulic Machine Data | Hydraulic Machine Data | TextArea | none |
+| VDEV Location Type | Facility Usage | Radio (Commercial, Private Residence) | Facility Usage; no source |
+
+Names are unique, so the questions are looked up by Name. **All 18 get an AQR; every question the spec doesn't map is left blank (user, 2026-12-27)** — so `VDEV Number of Landings` stays blank (`no_entrances` goes in Hoistway Data, per the spec), Manufacturer and Serial Number stay blank, and Drive Machine Data has no ropes lines. Multi-field answers are one `Label: value` line per field. No ResponseType / ResponseValue, same as the Service AQRs. Answers built by `transform-aqr-questions-permit-elevator-comp-lic.dwl` before the Permit BLA (`vars.permitAqrQuestions`, also feeds the BLA's `Omni_JSON_Data__c`, user 2026-12-27); AQRs by `transform-aqr-permit-elevator-comp-lic.dwl` (not built). Open: `mach_type` values vs the Device Type picklist (raw value sent for now).
 
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
