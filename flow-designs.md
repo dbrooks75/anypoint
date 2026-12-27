@@ -3442,6 +3442,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 |---|---|
 | `Account__c` | `vars.accountId` |
 | `BusinessLicenseApplication__c` | `vars.permitBlaId` |
+| `Billing_Type__c` | `"Permit Fee (1%)"` (user, 2026-12-27) |
 | `DueDate__c` | `InvoiceDate` (`feeDate`), no offset (spec; user, 2026-12-27) |
 | `InvoiceDate__c` | `InvoiceDate` (`feeDate`) |
 | `InvoiceStatus__c` | `ESCPermitFee.PaidStatus` of the row with the same `PaymentTabRow`: `P` → `"Paid"`, anything else → `"Sent"` (user, 2026-12-27) |

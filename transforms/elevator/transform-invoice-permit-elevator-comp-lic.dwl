@@ -19,6 +19,8 @@ var invoiceNo = stripDecimal(trim((p.InvoiceNo default "") as String)) default "
 {
     Account__c: vars.accountId,
     BusinessLicenseApplication__c: vars.permitBlaId,
+    // Permit Fee (1%) picklist value (user, 2026-12-27)
+    Billing_Type__c: "Permit Fee (1%)",
     // Due Date = Invoice Date (spec: nothing in the payment table; user, 2026-12-27)
     DueDate__c: invoiceDate,
     InvoiceDate__c: invoiceDate,
