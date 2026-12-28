@@ -2643,7 +2643,7 @@ Run once at flow start, same `Business_Account` `DeveloperName` as the other thr
 
 Both flows can use the name `company.csv` because each has its own folder. Older sections still show `C:\data\`.
 
-Elevator will create Accounts from **more than one source table** — the first set from `comp_lic` (installer/maintenance companies, mapping above); elevator owners (`company`) later, design not finalized. **One Mule flow file per Account source**: this one is `ElevatorServiceCompanyFlow`, and each later source gets its own flow file. (Supersedes the 2026-10-14 design of one main flow dispatching to per-type sub-flows by a trigger-file value — dropped since the other account types' design isn't settled.) Like the other work units, the main flow reads its source tables itself — `comp_lic.csv` now, more tables later as downstream objects are added — and runs the per-row `For Each`.
+Elevator will create Accounts from **more than one source table** — the first set from `comp_lic` (installer/maintenance companies, mapping above); elevator owners (`company`) later, design not finalized. **One Mule flow file per Account source**: this one is `ElevatorServiceCompanyFlow`, and each later source gets its own flow file. (Supersedes the 2026-10-14 design of one main flow dispatching to per-type sub-flows by a trigger-file value — dropped since the other account types' design isn't settled.) Like the other work units, the main flow reads its source tables itself — `CompLic.csv` now, more tables later as downstream objects are added — and runs the per-row `For Each`.
 
 **Trigger — `LoadReadyFlagCompLic.csv`**: sentinel only (content not read), same convention as `LoadReadyFlagPetroleum.csv`: Directory `<Output Data>\ElevatorServiceCompany\`, Min Size `1`, polling interval `10` seconds.
 
@@ -2657,7 +2657,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → Flow Reference: InitLicenseTypeElevatorServiceCo   (sets vars.licenseTypeId, see BLA below)
   → Flow Reference: InitLicenseTypeVerticalDevice   (sets vars.licenseTypeIdVerticalDevice, see Permit BLAs below; added 2026-12-26)
   → Flow Reference: InitAssessmentQuestionVersionElevator   (sets vars.aqvMap, see AQR below)
-  → File Read: <Output Data>\ElevatorServiceCompany\comp_lic.csv (MIME Type tab: application/csv, header = true; separator/quote left
+  → File Read: <Output Data>\ElevatorServiceCompany\CompLic.csv (MIME Type tab: application/csv, header = true; separator/quote left
     at defaults — the combine-export writes a normal comma-delimited, quoted CSV with a header row, unlike
     the raw .unl reads; path must match AddCompLicFiles' File Write, see Open items re: Elevator\ subfolder)
   → Set Variable: compLicRows = #[output application/java --- payload]
@@ -2666,12 +2666,12 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
     vars.row.status as a list. Converting to a Java list here makes For Each iterate row by row. Other
     work units never hit this because a Transform Message with output application/java sits between
     their File Read and Set Variable.)
-  → File Read: <Output Data>\ElevatorServiceCompany\company.csv (same connector/MIME settings as comp_lic.csv; path must match
+  → File Read: <Output Data>\ElevatorServiceCompany\company.csv (same connector/MIME settings as CompLic.csv; path must match
     AddCompanyFiles' File Write)
   → Transform Message (transform-company-lookup-elevator.dwl)   (groups company rows by recnumb + SourceFileType)
   → Set Variable: companyByKey = #[payload]
   (payment.csv File Read and its paymentsByKey lookup removed 2026-12-22: nothing in this flow uses it, see Payments below)
-  → File Read: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv (same connector/MIME settings as comp_lic.csv; added 2026-12-21, not built)
+  → File Read: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv (same connector/MIME settings as CompLic.csv; added 2026-12-21, not built)
   → Transform Message (transform-esc-fee-lookup-elevator.dwl)   (groups the rows by RECNUMB)
   → Set Variable: escLicenseByRecnumb = #[payload]
   → File Read: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv (same settings; added 2026-12-21, not built)
@@ -3142,7 +3142,7 @@ Use `payload[0].Id`, not `payload.Id`: the query returns a list, and `.Id` on a 
 ```
 → Choice
     When #[not (vars.flowStopped default false)]:
-        → File Move: <Output Data>\ElevatorServiceCompany\comp_lic.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
+        → File Move: <Output Data>\ElevatorServiceCompany\CompLic.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\company.csv  → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLicenseFee.csv → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
         → File Move: <Output Data>\ElevatorServiceCompany\ESCLateFee.csv    → <Output Data>\ElevatorServiceCompany\Processed\   (Overwrite: true; added 2026-12-21)
