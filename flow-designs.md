@@ -2726,7 +2726,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
                           Otherwise: (skip — BLA failed, Invoices not attempted)
                       → Flow Reference: AddBLAElevatorServiceCoPermit   (see Permit BLAs below; added 2026-12-26,
                         in Studio, not run — runs whether or not the Service BLA succeeded)
-                      → Flow Reference: AddInvoiceElevatorServiceCoOTReinspect   (see OT and Reinspect below; added 2026-12-27, not built)
+                      → Flow Reference: AddInvoiceElevatorServiceCoOTReinspect   (see OT and Reinspect below; added 2026-12-27, in Studio 2026-12-28, not run)
                   Otherwise: (skip — Account failed)
           Otherwise:
               → Set Variable: logEntries = (vars.logEntries default []) ++ [{
@@ -3445,7 +3445,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 
 **Permit BLAs also get (user, 2026-12-26)** a Business License, an Assessment with AQRs, and Invoices / InvoiceLines / Payments (`AddInvoiceElevatorServiceCoPermit`), all keyed off `permitBlaId`. No ContentNote for Permit (user, 2026-12-27).
 
-**Permit Invoice (spec BHJ 2026.12.04; user, 2026-12-27; not built)** — `transform-invoice-permit-elevator-comp-lic.dwl`, one per Permit BLA (one per `PaymentSerialElevator` row). API names reused from the Service invoice. Not set: Balance Due (formula), Total Amount and Payments Received (roll-ups), Name (autonumber), Fee Breakdown (skipped, same as Service).
+**Permit Invoice (spec BHJ 2026.12.04; user, 2026-12-27; in Studio 2026-12-28, not run)** — `transform-invoice-permit-elevator-comp-lic.dwl`, one per Permit BLA (one per `PaymentSerialElevator` row). API names reused from the Service invoice. Not set: Balance Due (formula), Total Amount and Payments Received (roll-ups), Name (autonumber), Fee Breakdown (skipped, same as Service).
 
 | Field | Source |
 |---|---|
@@ -3458,7 +3458,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 | `Legacy_Invoice_Number__c` | `InvoiceNo`, decimal-stripped; blank → null |
 | `OwnerId` | `vars.ownerId` |
 
-**Permit InvoiceLine (spec BHJ 2026.12.14; user, 2026-12-27; not built)** — `transform-invoiceline-permit-elevator-comp-lic.dwl`, one per Permit Invoice. Not set: Invoice Line Name (autonumber), Amount (Salesforce formula `Quantity__c * UnitPrice__c`), Net Amount (formula), OwnerId (no such field).
+**Permit InvoiceLine (spec BHJ 2026.12.14; user, 2026-12-27; in Studio 2026-12-28, not run)** — `transform-invoiceline-permit-elevator-comp-lic.dwl`, one per Permit Invoice. Not set: Invoice Line Name (autonumber), Amount (Salesforce formula `Quantity__c * UnitPrice__c`), Net Amount (formula), OwnerId (no such field).
 
 | Field | Source |
 |---|---|
@@ -3470,7 +3470,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 | `ReferenceNumber__c` | the one of `check_no` / `moneyord_no` / `cashrecpt_no` that isn't empty (decimal-stripped), null when all three are (user, 2026-12-27). From the payment table joined by invoice number: **to be added to `ESCPermitFee.csv` in Access**, read from the `ESCPermitFee` row with the same `PaymentTabRow` |
 | `Notes__c` | `Location` |
 
-**Permit Payment (spec; user, 2026-12-27; not built)** — `transform-payment-permit-elevator-comp-lic.dwl`, one per Permit Invoice. `f` below is the `ESCPermitFee` row with the same `PaymentTabRow`. Not set: Name (autonumber), OwnerId (no such field).
+**Permit Payment (spec; user, 2026-12-27; in Studio 2026-12-28, not run)** — `transform-payment-permit-elevator-comp-lic.dwl`, one per Permit Invoice. `f` below is the `ESCPermitFee` row with the same `PaymentTabRow`. Not set: Name (autonumber), OwnerId (no such field).
 
 | Field | Source |
 |---|---|
@@ -3539,13 +3539,13 @@ Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match �
 | VDEV Hydraulic Machine Data | Hydraulic Machine Data | TextArea | none |
 | VDEV Location Type | Facility Usage | Radio (Commercial, Private Residence) | Facility Usage; no source |
 
-Names are unique, so the questions are looked up by Name. **All 18 get an AQR; every question the spec doesn't map is left blank (user, 2026-12-27)** — so `VDEV Number of Landings` stays blank (`no_entrances` goes in Hoistway Data, per the spec), Manufacturer and Serial Number stay blank, and Drive Machine Data has no ropes lines. Multi-field answers are one `Label: value` line per field. No ResponseType / ResponseValue, same as the Service AQRs. Answers built by `transform-aqr-questions-permit-elevator-comp-lic.dwl` before the Permit BLA (`vars.permitAqrQuestions`, also feeds the BLA's `Omni_JSON_Data__c`, user 2026-12-27); AQRs by `transform-aqr-permit-elevator-comp-lic.dwl` (not built). Open: `mach_type` values vs the Device Type picklist (raw value sent for now).
+Names are unique, so the questions are looked up by Name. **All 18 get an AQR; every question the spec doesn't map is left blank (user, 2026-12-27)** — so `VDEV Number of Landings` stays blank (`no_entrances` goes in Hoistway Data, per the spec), Manufacturer and Serial Number stay blank, and Drive Machine Data has no ropes lines. Multi-field answers are one `Label: value` line per field. No ResponseType / ResponseValue, same as the Service AQRs. Answers built by `transform-aqr-questions-permit-elevator-comp-lic.dwl` before the Permit BLA (`vars.permitAqrQuestions`, also feeds the BLA's `Omni_JSON_Data__c`, user 2026-12-27); AQRs by `transform-aqr-permit-elevator-comp-lic.dwl` (in Studio 2026-12-28, not run). Open: `mach_type` values vs the Device Type picklist (raw value sent for now).
 
 **`ElevatorLocationMap.csv` (user, 2026-12-26)**: Access table `ElevatorLocationMap`, exported through the query `ElevatorLocationMapOutput` with no columns renamed. 19 fields, all Short Text: `serial_no, recnumb, source_file_type, source_row, building, add1_raw, add2_raw, city_raw, street_address, city, state, zip, zip_inferred, state_assumed, device_ref, sub_location_notes, location_id, review_flags, full_address`. A cross-reference from elevator serial number to its distinct location (`location_id`) with that location's cleaned address, built by the Elevator Device logic (likely what the device flow lists as `Elevator_Distinct_Locations`). A `serial_no` may repeat; the first row is used for now.
 
 **Open**: Permit Assessment `EffectiveDateTime`; `LineType__c` "Registration Fee" picklist value; log key. **Company-match gate (open, 2026-12-26)**: in Studio, `AddBLAElevatorServiceCoService` and the Service invoice Choice sit inside the `vars.company != null` branch (after Locations and Contacts), not after it as the main flow structure above shows; the `AddBLAElevatorServiceCoPermit` reference is after the company Choice, inside the `accountId` gate. So a company with no match currently gets Permit BLAs but no Service BLA. To decide: whether Permit should also require a company match (e.g. if its site address comes from the company row), and which of Studio or this doc is correct for the Service BLA.
 
-### Service Company OT and Reinspect invoices (spec BHJ 2026.12.18; user, 2026-12-27; transforms written, not built)
+### Service Company OT and Reinspect invoices (spec BHJ 2026.12.18; user, 2026-12-27; in Studio 2026-12-28, not run)
 
 The spreadsheet's **4 ESC Reinspection Fee** and **5 ESC Overtime** tabs: one Invoice, one InvoiceLine and one Payment **per record**, tied to the Account (`RECNUMB` = `comp_lic.recnumb`, so `vars.accountId` inside the per-company loop) but **not to a BLA or BL**. The payment-table columns (`check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) come from a join with the payment table by invoice number, in Access, as for the other fee CSVs. Hidden spreadsheet rows in these sections are ignored (user, 2026-12-27).
 
