@@ -3180,6 +3180,8 @@ Seven of the Access tables behind `ElevatorServiceCompanyFlow`'s CSVs are import
 
 `ImportOneSheet` empties the table (`DELETE * FROM`), then appends the sheet with `DoCmd.TransferSpreadsheet` (field names in the first row). `On Error Resume Next` covers only the DELETE: if the delete fails (e.g. the table is open), no message shows and the import adds to the old rows, duplicating them. A missing workbook does stop with an error, but only after the table has been emptied.
 
+**Replacement with logging (written 2026-12-28, not run)**: `access/ImportSources.bas` and `access/import-sources-setup.sql`. `ImportAllFiles` loads every source in `ImportFileList`, CSV or Excel (new `SourceType` / `SheetName` columns; a `*` in `FileName` picks the newest `yyyymmdd` file), and writes one `ConversionLog` row per table (run, file, sheet, rows deleted / imported, status, error). Replaces `ImportFeeSheets` and `ImportOneSheet`; a failed delete is now logged as an error, and a missing file leaves the table untouched.
+
 The other sources (`comp_lic`, `company`, `elevator`, `payment`) come from the `.unl` files through the import layer. **Cutover check**: `PaymentSerialElevator` and `ESCPermitFee` come from different workbooks but are joined on `Payment Tab Row`; if that is a row position (assumed from the name), both workbooks must be built from the same payments extract or permits will pick up the wrong fee row.
 
 ### Service Company Invoices — new source `ESCLicenseFee` (started 2026-12-16)
