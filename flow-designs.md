@@ -3164,6 +3164,24 @@ The flow error handler calls this same Cleanup, so it first sets `flowStopped = 
 - **Log key** — `co_license_no` is used as the log's `SourceKeyName`/`SourceKeyVal` as a provisional choice (the license-number column, closest to Petroleum's `licenseno`); not the same as deciding the business key for downstream objects, which is still open (see Open items).
 - **Not yet built/tested in Studio.**
 
+### Service Company sources imported from Excel (from the Access VBA, 2026-12-28)
+
+Seven of the Access tables behind `ElevatorServiceCompanyFlow`'s CSVs are imported from three Excel workbooks in `Documents\Source Data\Elevator\`, by `ImportFeeSheets` in the Access database's `Helpers` module (one `ImportOneSheet strFile, table, sheet` call each). **The as-of date is the `yyyymmdd` prefix of the file name, so it will be different at cutover (user, 2026-12-28)** and the names in the macro need updating.
+
+| Workbook (current name) | Sheet | Access table |
+|---|---|---|
+| `20261112 Elevator_Service_Payment_Classification.xlsx` | `1 ESC License Fee` | `ESCLicenseFee` |
+| | `2 ESC Late Fee` | `ESCLateFee` |
+| | `3 ESC 1pct Permit Fee` | `ESCPermitFee` |
+| | `4 ESC Reinspection Fee` | `ESCReinspectionFee` |
+| | `5 ESC Overtime` | `ESCOvertime` |
+| `20261202_Permit_Payment_Serial_Elevator_Check v2.xlsx` | `Payment_Serial_Elevator` | `PaymentSerialElevator` |
+| `20261216_Elevator_Distinct_Locations.xlsx` | `Elevator_Location_Map` | `ElevatorLocationMap` |
+
+`ImportOneSheet` empties the table (`DELETE * FROM`), then appends the sheet with `DoCmd.TransferSpreadsheet` (field names in the first row). `On Error Resume Next` covers only the DELETE: if the delete fails (e.g. the table is open), no message shows and the import adds to the old rows, duplicating them. A missing workbook does stop with an error, but only after the table has been emptied.
+
+The other sources (`comp_lic`, `company`, `elevator`, `payment`) come from the `.unl` files through the import layer. **Cutover check**: `PaymentSerialElevator` and `ESCPermitFee` come from different workbooks but are joined on `Payment Tab Row`; if that is a row position (assumed from the name), both workbooks must be built from the same payments extract or permits will pick up the wrong fee row.
+
 ### Service Company Invoices — new source `ESCLicenseFee` (started 2026-12-16)
 
 The service company BLA's Invoices, InvoiceLines and Payments will come from this new Access table in place of `payment.csv` (user, 2026-12-16). Each service company may also get one or more Permit BLAs, with their own Invoices, InvoiceLines and Payments, in `AddBLAElevatorServiceCoPermit` / `AddInvoiceElevatorServiceCoPermit` (user, 2026-12-22; not yet designed). Everything in this section is the Service set.
