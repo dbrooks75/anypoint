@@ -3443,6 +3443,70 @@ Sub-flow: AddInvoiceElevatorServiceCoPermit   (per Permit BLA; one Invoice, sinc
           object: "Payment (Permit)"; SerialNo key]
     Otherwise: (skip — Permit Invoice failed)
 ```
+**Batch version (user, 2026-12-29; not built in Studio)** — `AddBLAElevatorServiceCoPermitBatch` replaces `AddBLAElevatorServiceCoPermit` and `AddInvoiceElevatorServiceCoPermit` above. One company had 538 permits at 8 Salesforce calls each (about 4,300); in batches of 50 it's 12 calls per batch, about 132. Same mappings: a local test on made-up rows (DataWeave 2.9, 2026-12-29) gave the same records as the one-at-a-time transforms. The old sub-flows stay until this one is tested; only the main flow's Flow Reference changes.
+
+`vars.permitItems` = the batch's permits, `{ row, serialNo, questions, blaId, licenseId, assessmentId, invoiceId }`. `vars.permitSent` = the items in the next call. Every transform and log step reads `permitSent`, so record *i*, result *i* and item *i* always line up.
+```
+Sub-flow: AddBLAElevatorServiceCoPermitBatch   (in its own file, ElevatorServiceCompanyPermitBatch.xml; uses the existing Salesforce_Config)
+→ Transform Message (transform-permit-rows-elevator-comp-lic.dwl)   (existing)
+→ Set Variable: permitRows = #[payload]
+→ For Each (Collection: #[vars.permitRows], Batch Size: 50)
+    → Transform Message (transform-permit-items-batch-elevator-comp-lic.dwl)
+    → Set Variable: permitSent = #[payload]
+    → Transform Message (transform-bla-permit-batch-elevator-comp-lic.dwl)
+    → Salesforce Create BusinessLicenseApplication (Records: #[payload]) → [Batch steps: "BLA (permit)", field "blaId"]
+    → Set Variable: permitItems = #[(vars.permitItems default []) filter ($.blaId != null)]   (failed BLAs drop out here)
+    → Choice
+        When #[!isEmpty(vars.permitItems)]:
+            → Set Variable: permitSent = #[vars.permitItems]
+            → Transform Message (transform-business-license-permit-batch-elevator-comp-lic.dwl)
+            → Salesforce Create BusinessLicense (Records: #[payload]) → [Batch steps: "Business License (permit)", field "licenseId"]
+            → Set Variable: permitSent = #[(vars.permitItems default []) filter ($.licenseId != null)]
+            → Choice
+                When #[!isEmpty(vars.permitSent)]:
+                    → Transform Message (transform-bla-permit-license-update-batch-elevator.dwl)
+                    → Salesforce Update BusinessLicenseApplication (Records: #[payload])
+                      → [Batch steps 1 and 2 only: "Business License App Update Permit LicensePermitNameId"]
+            → Set Variable: permitSent = #[vars.permitItems]
+            → Transform Message (transform-assessment-permit-batch-elevator-comp-lic.dwl)
+            → Salesforce Create Assessment (Records: #[payload]) → [Batch steps: "Assessment (Permit)", field "assessmentId"]
+            → Set Variable: permitSent = #[(vars.permitItems default []) filter ($.assessmentId != null)]
+            → Transform Message (transform-aqr-permit-batch-elevator-comp-lic.dwl)   (list of { serialNo, record })
+            → For Each (Collection: #[payload], Batch Size: 200)   (runs zero times on an empty list)
+                → Set Variable: permitSent = #[payload]
+                → Salesforce Create AssessmentQuestionResponse (Records: #[payload map $.record])
+                  → [Batch steps 1 and 2 only: "Assessment Question Response (Permit)"]
+            → Set Variable: permitSent = #[vars.permitItems]
+            → Transform Message (transform-invoice-permit-batch-elevator-comp-lic.dwl)
+            → Salesforce Create Invoice__c (Records: #[payload]) → [Batch steps: "Invoice (Permit)", field "invoiceId"]
+            → Set Variable: permitSent = #[(vars.permitItems default []) filter ($.invoiceId != null)]
+            → Choice
+                When #[!isEmpty(vars.permitSent)]:
+                    → Transform Message (transform-invoiceline-permit-batch-elevator-comp-lic.dwl)
+                    → Salesforce Create InvoiceLine__c (Records: #[payload]) → [Batch steps 1 and 2 only: "InvoiceLine (Permit)"]
+                    → Transform Message (transform-payment-permit-batch-elevator-comp-lic.dwl)
+                    → Salesforce Create Payment__c (Records: #[payload]) → [Batch steps 1 and 2 only: "Payment (Permit)"]
+```
+**Batch steps** (after each Create/Update; helpers in `usermodules/Batch.dwl`):
+```
+1. Set Variable: permitResults = #[%dw 2.0
+   import batchResults from usermodules::Batch
+   output application/java
+   ---
+   batchResults(payload)]
+2. Set Variable: logEntries = #[%dw 2.0
+   import batchLog from usermodules::Batch
+   output application/java
+   ---
+   (vars.logEntries default []) ++ batchLog(vars.permitSent, vars.permitResults, "<object name>", vars.row.co_license_no)]
+3. Set Variable: permitItems = #[%dw 2.0
+   import withIds from usermodules::Batch
+   output application/java
+   ---
+   withIds(vars.permitSent, vars.permitResults, "<field>")]
+```
+If a Salesforce trigger hits a limit, the error is on the records in that batch: lower the Batch Size (25, then 10).
+
 `permitBlaId` rather than `blaId`, so the Permit loop can't change the Service BLA's Id. Log key `SerialNo` because one `PaymentTabRow` can be split across several serials (several rows), so it isn't unique here (proposed, not confirmed).
 
 | Field | Source |
