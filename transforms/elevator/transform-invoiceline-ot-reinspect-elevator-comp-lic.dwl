@@ -12,7 +12,7 @@ var f = item.fee
 var isOvertime = item.feeType == "Overtime"
 
 fun filled(v) = trim((v default "") as String) != ""
-fun ref(v) = stripDecimal(trim(v as String))
+fun ref(v) = stripDecimal(trim((v default "") as String))
 ---
 {
     Invoice__c: vars.otReinspectInvoiceId,

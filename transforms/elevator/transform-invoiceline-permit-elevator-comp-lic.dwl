@@ -13,7 +13,7 @@ var p = vars.permitRow
 // cashrecpt_no; the row is found on PaymentTabRow, same lookup as the Permit BLA and Invoice.
 var feeRow = ((vars.escPermitFeeByTabRow default {})[stripDecimal(trim((p.PaymentTabRow default "") as String))] default [])[0]
 fun filled(v) = trim((v default "") as String) != ""
-fun ref(v) = stripDecimal(trim(v as String))
+fun ref(v) = stripDecimal(trim((v default "") as String))
 ---
 {
     Invoice__c: vars.permitInvoiceId,

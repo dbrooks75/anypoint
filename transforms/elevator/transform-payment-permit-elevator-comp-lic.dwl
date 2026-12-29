@@ -16,7 +16,7 @@ var p = vars.permitRow
 var f = ((vars.escPermitFeeByTabRow default {})[stripDecimal(trim((p.PaymentTabRow default "") as String))] default [])[0]
 
 fun filled(v) = trim((v default "") as String) != ""
-fun ref(v) = stripDecimal(trim(v as String))
+fun ref(v) = stripDecimal(trim((v default "") as String))
 
 // Payment Received Date, blank -> 1/1/1900, same as the Service payments
 var recDate = feeDate(f.PaymentReceivedDate) default |1900-01-01|

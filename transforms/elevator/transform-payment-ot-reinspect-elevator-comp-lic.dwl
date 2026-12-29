@@ -10,7 +10,7 @@ var item = vars.otReinspectRow
 var f = item.fee
 
 fun filled(v) = trim((v default "") as String) != ""
-fun ref(v) = stripDecimal(trim(v as String))
+fun ref(v) = stripDecimal(trim((v default "") as String))
 
 // Payment Received Date, blank -> 1/1/1900, same as the Service and Permit payments
 var recDate = feeDate(f.PaymentReceivedDate) default |1900-01-01|
