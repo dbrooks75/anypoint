@@ -2869,7 +2869,7 @@ Sub-flow: AddContactElevatorServiceCo
 
 **Business License Application (designed 2026-10-19, confirmed 2026-10-20)** — `AddBLAElevatorServiceCoService`, called from the main flow after the company-match Choice, gated only on `vars.accountId != null` (it doesn't need a company match; the Site address is just left blank without one). Business License, Assessment and AQR come next, one object at a time, after the BLA is confirmed (user, 2026-10-19).
 
-**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Removed from the flow (user, 2026-12-22)**: its File Read, the `paymentsByKey` lookup and its Cleanup File Move are gone, and `transform-payment-lookup-elevator.dwl` and `transform-invoice-payments-elevator-comp-lic.dwl` are deleted (in git history). The import layer still writes `payment.csv`; this flow just doesn't read it. **No longer used by the BLA (user, 2026-12-22)**: `ESCLicenseFee` replaces it for every BLA payment rule (`Status`, `ApplicationType`, `AmountPaid`, `PaymentDaterec`) and the AQR date-question choice; it was already replaced for the invoices. Nothing in the service company flow reads `vars.paymentsByKey` any more. The text below describes the old payment.csv rules, kept for history; the BLA table now gives the ESCLicenseFee rules. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
+**Payments**: `payment.csv` (the import layer's payments entity — singular file name) is read once in the main flow and grouped by `recnumb` + `SourceFileType` (`recnumbKey`, the same key as the company match; user, 2026-10-20) → `vars.paymentsByKey`. **Removed from the flow (user, 2026-12-22)**: its File Read, the `paymentsByKey` lookup and its Cleanup File Move are gone, and `transform-payment-lookup-elevator.dwl` and `transform-invoice-payments-elevator-comp-lic.dwl` are deleted (in git history). The import layer still writes `payment.csv`; this flow just doesn't read it. **No longer used by the BLA (user, 2026-12-22)**: `ESCLicenseFee` replaces it for every BLA payment rule (`Status`, `ApplicationType`, `AmountPaid`, `PaymentDate`) and the AQR date-question choice; it was already replaced for the invoices. Nothing in the service company flow reads `vars.paymentsByKey` any more. The text below describes the old payment.csv rules, kept for history; the BLA table now gives the ESCLicenseFee rules. **Every matched row counts as a payment for now** (user, 2026-10-20 — may be refined later). The date-based rules (2026 check, latest payment) only look at rows with a `deposit_date`.
 
 | Field | Source |
 |---|---|
@@ -2883,8 +2883,8 @@ Sub-flow: AddContactElevatorServiceCo
 | `LicenseTypeId` | `vars.licenseTypeId`, from `InitLicenseTypeElevatorServiceCo` |
 | Fee Payment Required | `true` |
 | `AmountPaid` | `0` when Status is Draft (same as Petroleum; user, 2026-10-20); otherwise `Amount Received` of the `ESCLicenseFee` row with the latest `Payment Received Date` (user, 2026-12-22; `$` and `,` stripped, `feeAmount` in `Utils.dwl`); `null` with no dated payment |
-| `PaymentDaterec` (Payment Date) | latest `ESCLicenseFee` `Payment Received Date` (user, 2026-12-22); `null` when Status is Draft |
-| Payment Received Date | same rule as Payment Date — **left out**: field not found on the BLA in Salesforce (open question) |
+| `PaymentDate` (Date/Time) | latest `ESCLicenseFee` `Payment Received Date` (user, 2026-12-22), as noon UTC (`noonUtc`); `null` when Status is Draft. Was `PaymentDaterec`, which failed with `No such column` in the 2026-12-28 test |
+| `Payment_Received_Date__c` (Date) | **not set** for now (user, 2026-12-28): its description says a Salesforce Flow sets it when the invoice is fully paid |
 | `Trade__c` | `"Elevator"` |
 | `LicensePermitNameId` | not set at create — Updated to the Business License's Id once the BL is built, same as Jewelry/Petroleum (section 12; user, 2026-10-20) |
 | `Description` | `"Legacy co_license_no: " ++ co_license_no` |
@@ -3099,9 +3099,9 @@ B rows still get a Payment__c, with status Pending (user, 2026-10-22).
 **Confirmed working in Studio (2026-10-20)**, including the `LicensePermitNameId` Update on the BLA.
 **Open questions (BLA)**:
 - **Should `B` rows be excluded?** `bill_or_pay` answered (user, 2026-10-20): `B` = billed, not paid; `P` = billed and paid. Every matched row still counts as a payment for now, so a `B`-only license comes out Renewal, and a `B` row with a 2026 `deposit_date` would make it Approved. Filtering to `P` rows would only count actual payments. `comp_lic_renew` (the company-license renewal fee column) is another possible filter.
-- **API name not yet checked** for Fee Payment Required — transform guesses `Fee_Payment_Required__c`. (`ApplicationCategory` and `PaymentDaterec` confirmed by the user, 2026-10-20.)
+- **API name not yet checked** for Fee Payment Required — transform guesses `Fee_Payment_Required__c`. (`ApplicationCategory` confirmed by the user, 2026-10-20; the payment date field is `PaymentDate`, user, 2026-12-28.)
 - **`AppliedDate` source** — the mapping says `null`, but Salesforce requires `AppliedDate` on BusinessLicenseApplication (user, 2026-10-20), so a null will fail the create. What should it come from? Candidates in `comp_lic`: `date_first_issued`, `date_entered`; or a placeholder like Petroleum's `|1900-01-01T12:00:00Z|`. It's a DateTime, so a real date would use the noon-UTC pattern (`T12:00:00Z`).
-- **Payment Received Date** — the user doesn't see this field on BusinessLicenseApplication in Salesforce (2026-10-20). Left out of the transform until it's found or dropped from the mapping.
+- **Payment Received Date** — answered (user, 2026-12-28): the field is `Payment_Received_Date__c`, set by a Salesforce Flow when the invoice is fully paid, so the transforms don't set it for now.
 
 **Confirmed working in Studio (2026-10-20)**, including `InitLicenseTypeElevatorServiceCo` and the payment lookup. `ApplicationCategory` is a standard field (no `__c`).
 
@@ -3329,7 +3329,7 @@ A company with no fee rows gets an empty list, so the For Each runs zero times a
 - `IsComplete`: starts at `0`; set by hand after each batch to `1` if it succeeded, or another value (e.g. `2`, `3`) for an issue to come back to.
 - `ESCLicenseFee` (about 700 rows) and `ESCLateFee` (under 30 rows) are **not** filtered by `IsExported` for now; both are exported in full every run. The flow looks fees up by `RECNUMB` per `comp_lic` row, so rows for companies outside the batch are ignored.
 
-**Open (both tables)**: InvoiceLine__c / Payment__c mapping. `payment.csv` is no longer read (user, 2026-12-21): the BLA's Status, ApplicationType, AmountPaid and PaymentDaterec now come from `ESCLicenseFee`. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
+**Open (both tables)**: InvoiceLine__c / Payment__c mapping. `payment.csv` is no longer read (user, 2026-12-21): the BLA's Status, ApplicationType, AmountPaid and PaymentDate now come from `ESCLicenseFee`. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
 ### Service Company Permit BLAs — `AddBLAElevatorServiceCoPermit` / `AddInvoiceElevatorServiceCoPermit` (started 2026-12-24)
 
@@ -3453,7 +3453,7 @@ Sub-flow: AddInvoiceElevatorServiceCoPermit   (per Permit BLA; one Invoice, sinc
 | `LicenseTypeId` | `vars.licenseTypeIdVerticalDevice` (`InitLicenseTypeVerticalDevice`) |
 | `Fee_Payment_Required__c` | `true` |
 | `AmountPaid` | `AllocatedAmount` (`feeAmount`) |
-| `PaymentDaterec` (Payment Date) and `Payment_Received_Date__c` | `ESCPermitFee.PaymentReceivedDate` of the row with the same `PaymentTabRow` (`feeDate`); null with no match |
+| `PaymentDate` (Date/Time) | `ESCPermitFee.PaymentReceivedDate` of the row with the same `PaymentTabRow` (`feeDate`), as noon UTC (`noonUtc`); null with no match. `Payment_Received_Date__c` is not set, as on the Service BLA (user, 2026-12-28) |
 | `Trade__c` | `"Elevator"` |
 | `Omni_JSON_Data__c` | AnswerList JSON from `vars.permitAqrQuestions`, same shape as the Service BLA (user, 2026-12-27) |
 | `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | the elevator's converted location (spec BHJ 2026.12.07): the `ElevatorLocationMap` row whose `serial_no` = `SerialNo` (first match, user 2026-12-26) → `street_address`, `city`, `upper(state)`, `padZip(zip)`, `"US"`; all null with no match |

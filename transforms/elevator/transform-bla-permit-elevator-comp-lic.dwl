@@ -1,5 +1,5 @@
 %dw 2.0
-import stripDecimal, feeDate, feeAmount, padZip from usermodules::Utils
+import stripDecimal, feeDate, feeAmount, noonUtc, padZip from usermodules::Utils
 output application/java
 
 // Permit BLA (BusinessLicenseApplication), one per PaymentSerialElevator row with Result = "Found in Elevator"
@@ -42,8 +42,9 @@ var omniJsonData = write(
     LicenseTypeId: vars.licenseTypeIdVerticalDevice,
     Fee_Payment_Required__c: true,
     AmountPaid: feeAmount(p.AllocatedAmount),
-    PaymentDaterec: paymentDate,
-    Payment_Received_Date__c: paymentDate,
+    // Standard Date/Time field, sent as noon UTC so the calendar day holds in US timezones (user, 2026-12-28)
+    PaymentDate: noonUtc(paymentDate),
+    // Payment_Received_Date__c not set: a Salesforce Flow sets it when the invoice is fully paid (user, 2026-12-28)
     Trade__c: "Elevator",
     Omni_JSON_Data__c: omniJsonData,
     // No Description for now (user, 2026-12-26)

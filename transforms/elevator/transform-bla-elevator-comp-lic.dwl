@@ -1,5 +1,5 @@
 %dw 2.0
-import stripDecimal, streetFor, padZip, feeDate, feeAmount, escApplicationType from usermodules::Utils
+import stripDecimal, streetFor, padZip, feeDate, feeAmount, noonUtc, escApplicationType from usermodules::Utils
 output application/java
 
 var coLicenseNo = vars.row.co_license_no default ""
@@ -29,7 +29,7 @@ var status =
     else if (has2026Payment) "Approved"
     else "Draft"
 
-// PaymentDaterec (and Payment Received Date, once found): latest Payment Received Date, null when Draft
+// PaymentDate: latest Payment Received Date, null when Draft
 var paymentDate = if (status == "Draft" or latestPayment == null) null else feeDate(latestPayment."Payment Received Date")
 
 // Omni_JSON_Data__c: AnswerList JSON built from vars.aqrQuestions (transform-aqr-questions-elevator-comp-lic.dwl,
@@ -62,9 +62,9 @@ var omniJsonData = write(
     AmountPaid: if (status == "Draft") 0
                 else if (latestPayment != null) feeAmount(latestPayment."Amount Received")
                 else null,
-    PaymentDaterec: paymentDate,
-    // Payment Received Date (same value as PaymentDaterec) left out: no such field found on the
-    // BLA in Salesforce yet (open question)
+    // Standard Date/Time field, sent as noon UTC so the calendar day holds in US timezones (user, 2026-12-28)
+    PaymentDate: noonUtc(paymentDate),
+    // Payment_Received_Date__c not set: a Salesforce Flow sets it when the invoice is fully paid (user, 2026-12-28)
     Trade__c: "Elevator",
     Omni_JSON_Data__c: omniJsonData,
     // LicensePermitNameId (lookup to the Business License) is set by an Update after the Business
