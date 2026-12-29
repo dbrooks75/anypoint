@@ -121,6 +121,8 @@ Reads a CSV of company names and deletes all related Salesforce records in the c
 ### Trigger File
 `C:\data\AccountDeletes.csv` — one column: `CompanyName`
 
+**TODO (user, 2026-12-29)**: this section is out of date. The flow now deletes by Id: `AccountDeletes.csv` has one column, `AccountId`, not `CompanyName`. Still to do: (1) update the Flow Structure below from Studio (Configuration XML of the first few `RemoveAccounts` steps); (2) check whether anything still sets `vars.companyName`, which the log entries use, or log `accountId` instead; (3) consider a Choice on `#[!isEmpty(vars.accountId)]` that logs and skips blank rows. A file without the `AccountId` column stopped the run on 2026-12-29 (`invalid ID field: null`).
+
 ### Flow Structure
 ```
 On New or Updated File (C:\data\, AccountDeletes.csv)
@@ -3274,12 +3276,12 @@ Sub-flow: AddInvoiceElevatorServiceCoService
               object: "InvoiceLine__c"; results in invoiceLineResults; per-record key below]
             → Transform Message (transform-payment-elevator-comp-lic.dwl)   ({ records, srcKeys }: one Payment
               per fee row)
-            → Set Variable: paymentSrc = #[payload.srcKeys]
+            → Set Variable: paymentsSrc = #[payload.srcKeys]
             → Salesforce Create Payment__c (Records: #[payload.records]) → [List log pattern → logEntries,
               object: "Payment__c"; results in paymentResults; per-record key below]
         Otherwise: (skip — Invoice failed, InvoiceLine/Payment not attempted)
 ```
-**InvoiceLine/Payment: one Create per list, logged per record (user, 2026-12-23)**. Salesforce returns one result per record, in the order sent, so each line and payment gets its own log entry. Records in a list don't roll back together: one failing doesn't stop the others. The source key is the fee row's **`Payment Tab Row`**, with `co_license_no` added as its own column (user, 2026-12-23). Each transform outputs `{ records, srcKeys }`: `records` is the list for the Create, and `srcKeys` is the matching list of each record's `Payment Tab Row`, in the same order (a Salesforce Create rejects unknown fields, so the key can't ride on the record itself). The log step pairs result `i` with `srcKeys[i]`. The delq_pmt late line shares its license row's `Payment Tab Row`; it's told apart by being the second InvoiceLine entry with that key. Log step (InvoiceLine shown; Payment is the same with `paymentResults`, `paymentSrc` and `"Payment__c"`):
+**InvoiceLine/Payment: one Create per list, logged per record (user, 2026-12-23)**. Salesforce returns one result per record, in the order sent, so each line and payment gets its own log entry. Records in a list don't roll back together: one failing doesn't stop the others. The source key is the fee row's **`Payment Tab Row`**, with `co_license_no` added as its own column (user, 2026-12-23). Each transform outputs `{ records, srcKeys }`: `records` is the list for the Create, and `srcKeys` is the matching list of each record's `Payment Tab Row`, in the same order (a Salesforce Create rejects unknown fields, so the key can't ride on the record itself). The log step pairs result `i` with `srcKeys[i]`. The delq_pmt late line shares its license row's `Payment Tab Row`; it's told apart by being the second InvoiceLine entry with that key. Log step (InvoiceLine shown; Payment is the same with `paymentResults`, `paymentsSrc` and `"Payment__c"`):
 ```
 Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.invoiceLineResults default []) map (r, i) -> {
     LoggedAt: now() as String {format: "yyyy-MM-dd HH:mm:ss"},
@@ -3488,7 +3490,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 | `LineType__c` | `"Base Fee"` for now: the spec says Registration Fee, which isn't a picklist value yet (user, 2026-12-27; to change later) |
 | `ProrateFactor__c` | `100` |
 | `UnitPrice__c` | `AllocatedAmount` (`feeAmount`; blank → 0) |
-| `ReferenceNumber__c` | the one of `check_no` / `moneyord_no` / `cashrecpt_no` that isn't empty (decimal-stripped), null when all three are (user, 2026-12-27). From the payment table joined by invoice number: **to be added to `ESCPermitFee.csv` in Access**, read from the `ESCPermitFee` row with the same `PaymentTabRow` |
+| ~~`ReferenceNumber__c`~~ | **not set**: InvoiceLine__c has no such field (`No such column` in the 2026-12-29 test). It's on Payment__c |
 | `Notes__c` | `Location` |
 
 **Permit Payment (spec; user, 2026-12-27; in Studio 2026-12-28, not run)** — `transform-payment-permit-elevator-comp-lic.dwl`, one per Permit Invoice. `f` below is the `ESCPermitFee` row with the same `PaymentTabRow`. Not set: Name (autonumber), OwnerId (no such field).
@@ -3501,7 +3503,7 @@ Transforms: `transform-payment-serial-lookup-elevator.dwl`, `transform-permit-fe
 | `PaymentDate__c`, `ReceiptDate__c` | `f.PaymentReceivedDate` (`feeDate`; blank → 1900-01-01, as Service) |
 | `Payment_Method__c` | first filled of `f.check_no` → Check, `moneyord_no` → Money Order, `cashrecpt_no` → Cash, `credit_card` → Credit Card; else null |
 | `Payment_Status__c` | `f.PaidStatus` `P` → `"Completed"`, anything else → `"Pending"` (user, 2026-12-27; Service uses Sent) |
-| `ReferenceNumber__c` | same as the Permit InvoiceLine |
+| `ReferenceNumber__c` | the one of `check_no` / `moneyord_no` / `cashrecpt_no` that isn't empty (decimal-stripped), null when all three are (user, 2026-12-27), from the `ESCPermitFee` row with the same `PaymentTabRow` |
 | `Notes__c` | five lines: Location (`Location`), Deposit Voucher, Deposit Date, Delinquent, Printed Date (`f.deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`) |
 
 **Access (to do)**: join the payment table onto `ESCPermitFeeOutput` by invoice number, adding `check_no`, `moneyord_no`, `cashrecpt_no`, `credit_card`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`. Until then those read as blank.
@@ -3618,7 +3620,7 @@ Not set: Balance Due (formula), Fee Breakdown (no samples), Name (autonumber), P
 | `ProrateFactor__c` | `100` |
 | `UnitPrice__c` | Reinspection: Amount Received; Overtime: `125` |
 | `Quantity__c` | Reinspection: `1`; Overtime: `overtime_hrs` |
-| `ReferenceNumber__c` | as the Permit InvoiceLine (check_no, else moneyord_no, else cashrecpt_no) |
+| ~~`ReferenceNumber__c`~~ | **not set**: InvoiceLine__c has no such field (`No such column` in the 2026-12-29 test). It's on Payment__c |
 | `Notes__c` | `location` |
 
 Not set: Invoice Line Name (autonumber), Amount / Net Amount (formulas). Overtime: if Amount Received isn't 125 × `overtime_hrs` the invoice won't balance; `Warning - Overtime Amount` is logged for paid rows (proposed, not confirmed; leave out its Set Variable to drop it). Reinspection: an unpaid row with no Amount Received gets a $0 line (spec as written; open whether to use Amount Billed).
