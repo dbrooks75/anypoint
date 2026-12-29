@@ -3534,7 +3534,7 @@ Dates read with `feeDate` (M/d/yyyy or yyyy-MM-dd); blank or no elevator match â
 | `AssessmentStatus` | `"Completed"` |
 | `Name` | `"Universal License Assessment"` |
 | `Type` | `"LicensingAndPermitting"` |
-| `Comments` (standard, no `__c`) | two lines, `hoist_size: <value>` and `gov_size: <value>`, from the `elevator.csv` row for `SerialNo` (user, 2026-12-26; more fields may be added). No other work unit sets Assessment `Comments` |
+| `Comments` (standard, no `__c`) | two lines, `hoist_size: <value>` and `gov_size: <value>`, from the `elevator.csv` row for `SerialNo` (user, 2026-12-26; more fields may be added). No other work unit sets Assessment `Comments`. **TODO (2026-12-29): commented out for now**: the create fails with `INVALID_FIELD_FOR_INSERT_UPDATE` on `Comments`, although the field exists in dp04 and the Mule user's profile is System Administrator. The user is asking the Salesforce admin; whatever fixes it is also needed in production at cutover |
 | `OwnerId` | `vars.ownerId` |
 
 `EffectiveDateTime` is left out: not in the Permit spec (Service uses `date_first_issued`); open.

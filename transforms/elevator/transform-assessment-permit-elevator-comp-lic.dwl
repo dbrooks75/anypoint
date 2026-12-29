@@ -21,7 +21,9 @@ var comments = [
     AssessmentStatus: "Completed",
     Name: "Universal License Assessment",
     Type: "LicensingAndPermitting",
-    Comments: comments,
+    // Off for now (user, 2026-12-29): the create fails with INVALID_FIELD_FOR_INSERT_UPDATE on Comments, although the
+    // field exists in dp04. Waiting on the Salesforce admin; uncomment when it's writable.
+    // Comments: comments,
     // EffectiveDateTime: not in the Permit spec; left out until the user decides (Service uses date_first_issued)
     OwnerId: vars.ownerId
 }
