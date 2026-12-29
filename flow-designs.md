@@ -264,8 +264,8 @@ payload.items map (item) -> {
 ```
 ```
 Transform Message: extract results (above)
-Set Variable: deleteResults = payload
-Set Variable: logEntries = (vars.logEntries default []) ++ (vars.deleteResults map (r) -> {
+Set Variable: deleteResult = payload
+Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.deleteResult default []) map (r) -> {
     companyName: vars.companyName,
     object: "<ObjectName>",
     status: if (r.success) "Success" else "Failed",
@@ -274,7 +274,8 @@ Set Variable: logEntries = (vars.logEntries default []) ++ (vars.deleteResults m
     error_message: r.errorMessage
 })
 ```
-A single `deleteResults` name is safe to reuse across every delete step (unlike Create's `<thing>Id`/`accountId`/`blaId` variables, which stay alive across many later steps) — it's set, immediately consumed by the very next `logEntries` append, and never referenced again before the next delete overwrites it.
+A single `deleteResult` name is safe to reuse across every delete step (unlike Create's `<thing>Id`/`accountId`/`blaId` variables, which stay alive across many later steps) — it's set, immediately consumed by the very next `logEntries` append, and never referenced again before the next delete overwrites it.
+**`default []` on `deleteResult` (2026-12-29)**: without it, Studio flags the append with `Unable to call: ++ with arguments: (Array<Nothing>, Null)`, because it works out that `deleteResult` could be null. It would also fail in a run if it ever were null. Seen on the Invoice Line step; every delete step uses the same line. Variable name changed here from `deleteResults` to match Studio.
 **TODO**: trigger one deliberate delete failure (e.g. an already-deleted or nonexistent Id) to confirm whether `message`/`statusCode` populate at `item.exception.statusCode`/`item.exception.message` or directly at `item.statusCode`/`item.message` — the `default` fallback works either way for now, but it's worth nailing down for certain.
 
 `delete_log.csv` column order: `companyName, object, status, salesforce_id, error_code, error_message` — same shape as the load flows' `import_log.csv`, just `companyName`-keyed (the delete flow's natural per-iteration identifier) instead of `jobno`/`licenseno`/`RID`. Timestamped filename (`delete_log_<yyyyMMdd_HHmm>.csv`) uses the same `Set Variable` + File Write Path pattern as the load flows' `import_log.csv` — see the note under "Log payload as JSON" near the end of this doc for why the expression can't go inline in the Path field directly.
