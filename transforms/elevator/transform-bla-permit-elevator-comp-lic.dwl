@@ -53,5 +53,7 @@ var omniJsonData = write(
     SiteStateCode: if (hasLoc) upper(loc.state default "") else null,
     SitePostalCode: if (hasLoc) padZip(loc.zip) else null,
     SiteCountryCode: if (hasLoc) "US" else null,
+    // The Contact created for this company, as for Jewelry (user, 2026-12-30); null when it has none
+    PrimaryOwnerId: vars.contactId,
     OwnerId: vars.ownerId
 }

@@ -11,7 +11,9 @@ output application/java
 //   records - the list for the Create (Records: #[payload.records])
 //   srcKeys - each record's Payment Tab Row, same order, for the log (Set Variable paymentSrc)
 //
-// One Payment per fee row, paid or not (user, 2026-12-16). A delq_pmt license row still gets one Payment,
+// One Payment per Payment Tab Row, paid or not (2026-12-30; was one per fee row). A license fee row and a late
+// fee row with the same Payment Tab Row are one real payment, and both carry its full Amount Received (264 for
+// 240 + 24), so a Payment for each doubled the amount paid. The first row (license fee) is kept. A delq_pmt license row still gets one Payment,
 // of the full Amount Received (264 in the 240/264 case).
 //
 // check_no, moneyord_no, cashrecpt_no, credit_card, deposit_voucher, deposit_date, delinquent and
@@ -19,10 +21,12 @@ output application/java
 // (user, 2026-12-23; column names assumed the same as in payment.csv). Until they're added they read as
 // blank: no Payment_Method__c / ReferenceNumber__c, and labels only in Notes__c.
 var g = vars.invoiceGroup
-var rows = (if (g.licenseRow != null) [g.licenseRow] else []) ++ (g.lateRows default [])
-
 fun filled(v) = trim((v default "") as String) != ""
 fun tabRow(r) = stripDecimal(trim((r."Payment Tab Row" default "") as String))
+
+var allRows = (if (g.licenseRow != null) [g.licenseRow] else []) ++ (g.lateRows default [])
+// Rows with a blank Payment Tab Row can't be compared, so each keeps its own Payment
+var rows = allRows distinctBy (r, i) -> if (tabRow(r) == "") "blank" ++ (i as String) else tabRow(r)
 
 fun payment(p) = do {
     // Payment Received Date, blank -> 1/1/1900 (user, 2026-12-23)

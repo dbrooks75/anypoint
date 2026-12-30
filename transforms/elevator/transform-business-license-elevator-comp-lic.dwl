@@ -37,7 +37,7 @@ var licenseSubtype = {
     Expiration_Date__c: noonUtc(expirationDate),
     // Only status "A" rows reach Business License creation, so this is always Active
     Status: if ((vars.row.status default "") == "A") "Active" else null,
-    // License_Subtype__c: provisional name, field not yet created in Salesforce — uncomment once it exists
-    // License_Subtype__c: licenseSubtype,
+    // API name from the user, 2026-12-30; picklist values not yet checked against licenseSubtype's
+    ESC_License_SubType__c: licenseSubtype,
     OwnerId: vars.ownerId
 }

@@ -2701,6 +2701,7 @@ On New or Updated File (<Output Data>\ElevatorServiceCompany\, LoadReadyFlagComp
   → For Each (Collection: #[vars.compLicRows])
       → Set Variable: row = payload
       → Set Variable: accountId = #[null]   (reset per row so a failed Create can't inherit the previous row's Id)
+      → Set Variable: contactId = #[null]   (same reason; the Permit BLA's PrimaryOwnerId reads it. Added to the design 2026-12-30, Studio not confirmed)
       → Choice
           When #[(vars.row.status default "") == "A"]:
               → Flow Reference: MatchCompanyElevatorServiceCo   (sets vars.company, or logs the skip — see below;
@@ -2892,6 +2893,7 @@ Sub-flow: AddContactElevatorServiceCo
 | `LicensePermitNameId` | not set at create — Updated to the Business License's Id once the BL is built, same as Jewelry/Petroleum (section 12; user, 2026-10-20) |
 | `Description` | `"Legacy co_license_no: " ++ co_license_no` |
 | `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | the Mailing address from the matched company row (`streetFor(..., "Mailing")`, `padZip`, `"US"`); all `null` with no company match |
+| `PrimaryOwnerId` | `vars.contactId`, the Contact created for this company (user, 2026-12-30); null when it has none |
 | `OwnerId` | `vars.ownerId` |
 
 Transform: `transform-bla-elevator-comp-lic.dwl`. New Utils helper `parseDate` (M/d/yyyy string → Date, blank → null).
@@ -2956,7 +2958,7 @@ Sub-flow: AddBLAElevatorServiceCoService
 | `Issue_Date__c` (Date) / `PeriodStart` (DateTime) | `expire_date` minus one year (08/01/2026 → 8/1/2025) |
 | `Expiration_Date__c` / `PeriodEnd` (DateTime) | `expire_date` minus one day (08/01/2026 → 7/31/2026) |
 | `Status` | `"Active"` when `comp_lic.status = "A"` — every row that gets this far |
-| `License_Subtype__c` | **provisional name, not yet in Salesforce — commented out in the transform.** From `license_type`: `1` Full License, `2` Handicap, `3` Material Handling, `4` Material Handling + Handicap, `AI` Authorized Inspector; a trailing `C` (e.g. `3C`) is stripped for now |
+| `ESC_License_SubType__c` | (API name from the user, 2026-12-30; picklist values not yet checked) From `license_type`: `1` Full License, `2` Handicap, `3` Material Handling, `4` Material Handling + Handicap, `AI` Authorized Inspector; a trailing `C` (e.g. `3C`) is stripped for now |
 | `OwnerId` | `vars.ownerId` |
 
 `expire_date` looks like `08/01/2026` in the source; `parseDate`'s `M/d/yyyy` pattern reads the leading zeros. DateTimes use the new Utils helper `noonUtc` (Date → noon-UTC DateTime). Transform: `transform-business-license-elevator-comp-lic.dwl`.
@@ -3097,7 +3099,7 @@ B rows still get a Payment__c, with status Pending (user, 2026-10-22).
 
 **Open questions (Business License)**:
 - **What the `C` suffix on `license_type` means** (e.g. `3C`) — stripped for now (user, 2026-10-20).
-- **`License_Subtype__c`** — field not yet created in Salesforce; the name is provisional. Uncomment the line in the transform once it exists.
+- **`ESC_License_SubType__c`** — now set (2026-12-30). Still to check: its picklist values match the ones the transform sends.
 
 **Confirmed working in Studio (2026-10-20)**, including the `LicensePermitNameId` Update on the BLA.
 **Open questions (BLA)**:
@@ -3189,6 +3191,14 @@ The other sources (`comp_lic`, `company`, `elevator`, `payment`) come from the `
 
 ### Service Company Invoices — new source `ESCLicenseFee` (started 2026-12-16)
 
+**Service review items (user, 2026-12-30)** — from an earlier test load in dp04; same rules as the Permit review items table below.
+
+| # | Item | Status | Owner | Notes |
+|---|---|---|---|---|
+| 1 | Business License ESC License SubType is null | Transform changed 2026-12-30; Studio not updated | Drew | `ESC_License_SubType__c` is set from `comp_lic.license_type` in `transform-business-license-elevator-comp-lic.dwl`. Still to check: the picklist values match |
+| 2 | BLA Primary Owner | Transform changed 2026-12-30; Studio not updated | Drew | `PrimaryOwnerId` = `vars.contactId`, as for Jewelry |
+| 3 | Invoice INV-001222 (2012-13) has a balance of -264 | Transform changed 2026-12-30; Studio not updated | Drew | The license fee row and late fee row are the same payment (same `Payment Tab Row`), and both carry the full 264 in `Amount Received`. Each got its own Payment (528) against lines of 240 + 24. Affects all 8 invoices that have both rows. Now one Payment per `Payment Tab Row` |
+
 The service company BLA's Invoices, InvoiceLines and Payments will come from this new Access table in place of `payment.csv` (user, 2026-12-16). Each service company may also get one or more Permit BLAs, with their own Invoices, InvoiceLines and Payments, in `AddBLAElevatorServiceCoPermit` / `AddInvoiceElevatorServiceCoPermit` (user, 2026-12-22; not yet designed). Everything in this section is the Service set.
 
 **All columns changed to Short Text (user, 2026-12-16)** in both `ESCLicenseFee` and `ESCLateFee`. The type columns in the two tables below show the original types and no longer apply. That removes the risk of `.00` suffixes and Date/Time export formats; the exported values are whatever text the table holds.
@@ -3229,7 +3239,7 @@ Fields 1–11 match `ESCLicenseFee`'s.
 
 **Late fees (user, 2026-12-16)**: a late fee goes on the same Invoice as the license fee when they match by invoice number. A company can have late fees with no license fee; then an Invoice is created with only the late fee lines and their payments. **Match column (user, 2026-12-16)**: `ESCLateFee.Invoice No` = `ESCLicenseFee.Invoice No` (not `Original Invoice No`). Unmatched late fees are grouped one Invoice per distinct `Invoice No` (assumed, follows from the match column; not yet confirmed).
 
-**Invoice structure (user, 2026-12-16)**: an `Invoice No` appears on at most one `ESCLicenseFee` row per company, so each Invoice has at most one license fee line, plus any matching late fee lines. **Every row (license fee or late fee) gets its own InvoiceLine and its own Payment**, paid or not. Payment `Payment_Status__c`: `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16). Invoice `InvoiceStatus__c` follows its Payments (user, 2026-12-16): `"Paid"` when every line's `Paid Status` is `P`, otherwise `"Sent"` (same two values the current Invoice transform uses). **Special case, delinquent payment with no late fee row (user, 2026-12-16)**: when `Note` = `delq_pmt flag set; no late fee on this invoice` (seen in `ESCLicenseFee`), the amount billed is 240 but the amount paid is 264, and there's no matching `ESCLateFee` row. Create **one Invoice, one Payment of 264, and two InvoiceLines: 240 (license fee) and 24 (late fee)**. **Decided (user, 2026-12-16)**: the rule applies when `Note` **starts with `delq_pmt`**; the late fee line = `Amount Received` − `Amount Billed` (24 in the 240/264 case). A row whose difference isn't positive is logged, not given a late fee line.
+**Invoice structure (user, 2026-12-16)**: an `Invoice No` appears on at most one `ESCLicenseFee` row per company, so each Invoice has at most one license fee line, plus any matching late fee lines. **Every row (license fee or late fee) gets its own InvoiceLine**, and there is **one Payment per `Payment Tab Row`** (changed 2026-12-30, was one per row; see Service review item 3), paid or not. Payment `Payment_Status__c`: `Paid Status` `P` → `"Completed"`, `O` → `"Sent"` (user, 2026-12-16). Invoice `InvoiceStatus__c` follows its Payments (user, 2026-12-16): `"Paid"` when every line's `Paid Status` is `P`, otherwise `"Sent"` (same two values the current Invoice transform uses). **Special case, delinquent payment with no late fee row (user, 2026-12-16)**: when `Note` = `delq_pmt flag set; no late fee on this invoice` (seen in `ESCLicenseFee`), the amount billed is 240 but the amount paid is 264, and there's no matching `ESCLateFee` row. Create **one Invoice, one Payment of 264, and two InvoiceLines: 240 (license fee) and 24 (late fee)**. **Decided (user, 2026-12-16)**: the rule applies when `Note` **starts with `delq_pmt`**; the late fee line = `Amount Received` − `Amount Billed` (24 in the 240/264 case). A row whose difference isn't positive is logged, not given a late fee line.
 
 **Invoice__c mapping (in progress, user 2026-12-16)** — `transform-invoice-elevator-comp-lic.dwl`, rewritten for the new sources (the `payment.csv` version is in git history). Invoice-level values come from the license fee row, or the first late fee row for a late-fee-only invoice. Input `vars.invoiceGroup` = `{ invoiceNo, licenseRow, lateRows }` (see Grouping below).
 
@@ -3275,7 +3285,7 @@ Sub-flow: AddInvoiceElevatorServiceCoService
             → Salesforce Create InvoiceLine__c (Records: #[payload.records]) → [List log pattern → logEntries,
               object: "InvoiceLine__c"; results in invoiceLineResults; per-record key below]
             → Transform Message (transform-payment-elevator-comp-lic.dwl)   ({ records, srcKeys }: one Payment
-              per fee row)
+              per Payment Tab Row)
             → Set Variable: paymentsSrc = #[payload.srcKeys]
             → Salesforce Create Payment__c (Records: #[payload.records]) → [List log pattern → logEntries,
               object: "Payment__c"; results in paymentResults; per-record key below]
@@ -3307,7 +3317,7 @@ Set Variable: logEntries = (vars.logEntries default []) ++ ((vars.invoiceLineRes
 | `UnitPrice__c` | `Amount To Convert` (user, 2026-12-23); blank → `0`. Also for a delq_pmt row's Base Fee line (confirmed, user 2026-12-24). delq_pmt late line: `Amount Received` − `Amount Billed` |
 | `Notes__c` | `Location` |
 
-**Payment__c (user, 2026-12-23; not tested)** — `transform-payment-elevator-comp-lic.dwl`, rewritten the same way. One per fee row; a delq_pmt row gets one Payment of the full `Amount Received`.
+**Payment__c (user, 2026-12-23; not tested)** — `transform-payment-elevator-comp-lic.dwl`, rewritten the same way. One per `Payment Tab Row` (2026-12-30), so a license fee and late fee row from the same payment share one; a delq_pmt row gets one Payment of the full `Amount Received`.
 
 | Field | Source |
 |---|---|
@@ -3335,6 +3345,17 @@ A company with no fee rows gets an empty list, so the For Each runs zero times a
 **Open (both tables)**: InvoiceLine__c / Payment__c mapping. `payment.csv` is no longer read (user, 2026-12-21): the BLA's Status, ApplicationType, AmountPaid and PaymentDate now come from `ESCLicenseFee`. Field names have spaces, so DataWeave reads them quoted, e.g. `row."Invoice No"`.
 
 ### Service Company Permit BLAs — `AddBLAElevatorServiceCoPermit` / `AddInvoiceElevatorServiceCoPermit` (started 2026-12-24)
+
+**Permit review items (user, 2026-12-30)** — from reviewing the test-loaded accounts in dp04. When one closes, update the field mapping below and set its status here; notes that need no change stay, marked "No change".
+
+| # | Item | Status | Owner | Notes |
+|---|---|---|---|---|
+| 1 | BLA Applicant (`Applicant__c` in the notes; API name to confirm) | Waiting | Bobby (check with team) | Shows the user who runs the load. The transform doesn't set it, so it may be a Salesforce default |
+| 2 | BLA `AppliedDate` | Waiting | Bobby (check with RI) | Can it default to a field instead of 1900-01-01? It affects Days Aged. The Service BLA has the same placeholder |
+| 3 | BLA Vertical Device (API name to confirm) | Blocked: devices not loaded yet | Drew | Optional field, set by serial number. Needs the device load first, then a serial number → device Id lookup |
+| 4 | Payments with no serial number | Open: rules needed | Drew | Their BLAs and related records must be converted too, just without the Vertical Device. Today `transform-payment-serial-lookup-elevator.dwl` drops every row whose `Result` isn't "Found in Elevator". To decide: which other `Result` values to convert, and the Business License `Name` / `Legacy_License_Number__c` without a serial. Site address, license dates and device answers would be blank |
+| 5 | BLA Primary Owner | Transforms changed 2026-12-30; Studio not updated | Drew | `PrimaryOwnerId` = `vars.contactId`, as for Jewelry, in both Permit versions. Needs the `contactId` reset per company. The Service BLA gets it too (Service review item 2) |
+| 6 | Business License Issue / Expiration Date are null | Investigate | Drew | Already mapped from `elevator.last_insp_date`, so either that date is blank or the lookup missed. If a serial repeats in `elevator.csv`, the first row is used even when its date is blank. Next: check one affected serial in Access |
 
 The Permit set of BLAs, Invoices, InvoiceLines and Payments (see Service vs Permit in the Naming note below). **New sources (user, 2026-12-24)**: `elevator.csv`, `PaymentSerialElevator.csv` and `ESCPermitFee.csv`, all read by `ElevatorServiceCompanyFlow` (each gets a Cleanup File Move).
 
@@ -3524,6 +3545,7 @@ If a Salesforce trigger hits a limit, the error is on the records in that batch:
 | `Trade__c` | `"Elevator"` |
 | `Omni_JSON_Data__c` | AnswerList JSON from `vars.permitAqrQuestions`, same shape as the Service BLA (user, 2026-12-27) |
 | `SiteStreet`/`SiteCity`/`SiteStateCode`/`SitePostalCode`/`SiteCountryCode` | the elevator's converted location (spec BHJ 2026.12.07): the `ElevatorLocationMap` row whose `serial_no` = `SerialNo` (first match, user 2026-12-26) → `street_address`, `city`, `upper(state)`, `padZip(zip)`, `"US"`; all null with no match |
+| `PrimaryOwnerId` | `vars.contactId`, the Contact created for this company (user, 2026-12-30); null when it has none (no single `company` match, no `respparty`, or the Create failed) |
 | `OwnerId` | `vars.ownerId` |
 
 No `Description` for now (user, 2026-12-26).
