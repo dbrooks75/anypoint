@@ -2650,6 +2650,19 @@ Elevator will create Accounts from **more than one source table** — the first 
 
 **Trigger — `LoadReadyFlagCompLic.csv`**: sentinel only (content not read), same convention as `LoadReadyFlagPetroleum.csv`: Directory `<Output Data>\ElevatorServiceCompany\`, Min Size `1`, polling interval `10` seconds.
 
+**TODO (user, 2026-12-31): quotes in the source CSVs, not fixed in Studio yet.** Access writes a quote inside a value as two quotes (`""`), but Mule's CSV reader expects a backslash by default, so those rows give `Malformed CSV input` warnings and the value is cut off at its first inner quote (`5/8" rope` loads as `5/8`), while the record still logs Success. Tested locally on DataWeave 2.9, 2026-12-31: the setting below reads them correctly, and normal quoted values are unaffected. On each of the flow's 10 File Reads, MIME Type tab, choose `application/csv` and add the parameters `header` = `true` and `escape` = `"`. In the Configuration XML it should read `outputMimeType='application/csv; header=true; escape="\""'` (not yet tried in Studio). Accounts loaded before the fix may have shortened values; remove and reload them.
+- [ ] `CompLic.csv`
+- [ ] `company.csv`
+- [ ] `ESCLicenseFee.csv`
+- [ ] `ESCLateFee.csv`
+- [ ] `PaymentSerialElevator.csv`
+- [ ] `ESCPermitFee.csv`
+- [ ] `ElevatorLocationMap.csv`
+- [ ] `elevator.csv`
+- [ ] `ESCOvertime.csv`
+- [ ] `ESCReinspectionFee.csv`
+- [ ] Rerun: no `Malformed CSV input` warnings in the console, and a value with a quote in it loads correctly
+
 **Flow Structure**:
 ```
 Flow: ElevatorServiceCompanyFlow
