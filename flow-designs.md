@@ -3870,6 +3870,194 @@ Open for Party Address and Contact:
 - The API name of Is Primary on Contact.
 - Private companies: if Individual is a Person Account, it already has its own Contact, so this one may not be needed.
 
+**Location (Vertical) and Address (Vertical) (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — where the elevators physically are. One Location and one Address per **distinct** elevator address, not per company or per elevator.
+
+Source: the **Location** tab of the `Elevator_Distinct_Locations` workbook, a report built from `elevator.add1`, `add2` and `city` (`city` holds city, state and zip). It must be rebuilt for each mock load and for cutover. Only the workbook's `Elevator_Location_Map` sheet (serial number → `location_id`) is imported into Access today; the Location tab is new.
+
+| Object | Salesforce field | Source | Spec rule / notes |
+|---|---|---|---|
+| Location | `LocationType` | open | The rule describes the source (one Location and Address per record in the Location tab) but gives no value |
+| | `Name` | `full_address` | |
+| | `ParentLocationId` | lookup on `city` | The pre-loaded Location with Location Type = `City` and Name = the source city. Query them once at flow start and look up by name |
+| | `Description` | `"Elevator Device Address for Location NN"` | NN = `location_id` |
+| Address | `LocationType` | `"Site"` | The company Addresses use `"Business Site"` |
+| | `ParentId` | the Location's Id | |
+| | `Street` | `street_address` | Already one cleaned column, so nothing to concatenate |
+| | `City` / `StateCode` / `PostalCode` | `city` / `state` / `zip` | |
+| | `Country` | `"United States"` | The spec says default Country Code to US; set as in the Service flow |
+
+Location Level: the spec says default to 1; not set, as for the company Locations. The Address rows' "source is Company, join by RECNUMB, write to RECON" looks copied from the company section and doesn't apply.
+
+Design notes:
+- An address can be shared by several companies, so these are loaded once, on their own, not inside the per-company loop. Keep each new Location's Id by `location_id` for the devices to use.
+- `RemoveAccounts` works per Account, so it won't necessarily delete these. A rerun would create duplicates unless existing ones are looked up or removed first.
+
+Open for Location / Address (Vertical):
+- The Location's `LocationType` value: not in the spec. `"Site"` suggested, as for its Address.
+- `AddressType` for these Addresses: not in the spec. `"Physical"` suggested.
+- A city with no matching City Location (misspelled or blank): suggest creating the Location without a parent and logging a warning.
+- The Location tab's column names.
+
+**Party Address (Vertical) (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — links an elevator address to its owner's Account. The spec says one for each distinct address.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `AddressId__c` | the elevator Address's Id | |
+| `PartyId__c` | the owner Account's Id | |
+| `Address_Type__c` | `"Physical"` | |
+| `Effective_From__c` | the load date | "Conversion date for now" |
+| `Is_Primary__c` | `true` | |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+Effective To stays null; Name is an auto-number.
+
+**Vertical Device (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — one per `elevator` row. It must have an owner Account and a distinct Location; if either is missing, write to RECON. The service company is optional. The field names below are the spec's, not confirmed API names.
+
+| Spec field | Source | Spec rule / notes |
+|---|---|---|
+| State ID | `serial_no` | The record's Name field |
+| Certificate_Expiration_Date | `last_insp_date` | Plus 12 months |
+| Certificate_Issue_Date | `certif_date` | Null if blank |
+| Certificate_Mail_To | `"Owner Address"` | |
+| Contract_Speed_fpm | `car_speed` | |
+| Current_Owner | `recnumb` | Lookup to the owner Account (from `company`) |
+| Current_Service_Company | `co_license_no` | Optional lookup to the service company's Account (from `comp_lic`). The number isn't on that Account; find it through its Business License (`Legacy_License_Number__c` → `AccountId`) |
+| Device_Status | `device_active` | `Y` → `"Active"`, anything else → `"Expired"` |
+| Device_Type | `classification` | See the next table |
+| Due_Date_Cable_5_year_Load_Test | `safedate` | Plus 5 years, when `five_year` = `X`; otherwise null |
+| Due_Date_Hydraulic_3_Year_Load_Test | `safedate` | Plus 3 years, when `three_year` = `X`; otherwise null |
+| Elevator_Number | `unit_no` | |
+| Installation_Code__c | constant | Lookup to the Device Installation Code record named `ASME A17.1-2016`. Query once at flow start. The source `install_code` column isn't used |
+| Last_Cable_5_Year_Load_Test_Date | `safedate` | When `five_year` = `X`; otherwise null |
+| Last_Hydraulic_3_Year_Load_Test_Date | `safedate` | When `three_year` = `X`; otherwise null |
+| Last_Inspection_Date | `last_insp_date` | |
+| Legacy_Record_Number | `serial_no` | |
+| Location_Type | `SourceFileType` | Lookup to Location Type: Current / Historical → `Commercial`, Private → `Private Residence`. Query once at flow start |
+| Location | `location_id` | The elevator Location loaded from the distinct locations. `ElevatorLocationMap` gives the `location_id` for each `serial_no` |
+| Manufacturer | `manuf_by` | |
+| Maximum_Capacity_lbs | `carry_capacity` | Integer |
+| Notes | `building`, `location`, `mach_type`, `year_made` | One line each: `Legacy building / position: `, `Legacy location note: `, `Legacy machine type: `, `Original Install Year: ` |
+
+| `classification` | Device_Type | `classification` | Device_Type |
+|---|---|---|---|
+| A (WTE) | Other | L | Lula |
+| P | Passenger | T (Private Elevette) | VRC |
+| F | Freight | S (Stairlift) | Inclined Stairlift |
+| V (VWCL) | Vertical Platform Lift | I (IPL) | Inclined Platform Lift |
+| D | Dumbwaiter | M | Material Lift |
+| E | Escalator | W (MVWK) | Moving Walk |
+
+The spec's author guessed A and T and will confirm them with RI.
+
+Load order: `ElevatorServiceCompanyFlow` first (the service companies' Accounts and licenses), then the elevator Locations, then companies, then devices. The Permit BLA's Vertical Device lookup (Permit review item 3) can only be filled after the devices exist, so it needs an update step at the end.
+
+Open for Party Address (Vertical) and Vertical Device:
+- One Party Address per distinct address, or one per address and owner? With one, a second company at the same address isn't linked to it.
+- `Is_Primary__c` is also true on the company's Mailing Party Address, so an Account would have more than one primary.
+- `classification` values not in the spec's list, such as `H` (Personal Hoist), and blanks.
+- The same `serial_no` on more than one row (Current / Historical / Private): one device per row, or one per serial number?
+- API names of the Vertical Device object and fields, and its picklist values (`Lula` or `LULA`).
+- Is Location_Type a lookup, as the spec says, or a picklist? And the lookup object behind Installation_Code__c.
+- `car_speed`, `carry_capacity` and `unit_no` are Short Text in Access: what to do with values that aren't plain numbers (suggest null, with a log warning).
+
+**Vertical Device Certificate (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — one per Vertical Device. Spec field names, not confirmed API names.
+
+| Spec field | Source | Spec rule / notes |
+|---|---|---|
+| Vertical_Device | the device's Id | |
+| Issue_Date | `certif_date` | Null if blank |
+| Expiration_Date | open | The spec lists `insp_date_due` as the source, but the rule is "add one year to source Issue Date. In MM/YY" |
+| Status | `certif_date` | Has a value → `"Active"`, blank → `"Expired"`; also "look at active flag" (`device_active`), with no rule given |
+
+Name is an auto-number.
+
+**Vertical Device Service Company (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — links a device to its service company. Created only when the elevator's `co_license_no` matches a `comp_lic` row. Spec field names, not confirmed API names.
+
+| Spec field | Source | Spec rule / notes |
+|---|---|---|
+| Service_Company | `co_license_no` | The service company's Account, the same lookup as the device's Current_Service_Company |
+| Vertical_Device | the device's Id | |
+| Effective_Date | the load date | |
+
+End_Date stays null; Name is an auto-number (`VDSC-NNNN`).
+
+Open for Certificate and Service Company:
+- Certificate Expiration_Date: `certif_date` plus one year, or `insp_date_due`? The device's own Certificate_Expiration_Date uses a third rule (`last_insp_date` plus 12 months), so the two could disagree.
+- Certificate Status: by the rule as written, any certificate with a date is Active, however old it is, even on an inactive device. How should `device_active` count?
+- A blank `certif_date`: create an Expired certificate with no dates, or none at all?
+- `ElevatorServiceCompanyFlow` only creates Accounts for `comp_lic` rows with status `A`, so a device whose service company is inactive matches `comp_lic` but has no Account to link to. Suggest leaving the link out and logging it.
+
+**Vertical Device Owner (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — one per Vertical Device, joining the device, its owner's Account and Contact, and its Location. Spec field names, not confirmed API names.
+
+| Spec field | Source | Spec rule / notes |
+|---|---|---|
+| Vertical_Device | the device's Id | |
+| Owner | the owner Account's Id | From `company`, by `recnumb` |
+| Attn_Contact | the owner's Contact Id | From `company.respparty`; null when no Contact was created |
+| Effective_Date | the load date | |
+| Location | the elevator Location's Id | `ElevatorLocationMap`: `serial_no` → `location_id` |
+| Notes | `"Converted from legacy record NNNNNN"` | NNNNNN = `serial_no` |
+
+End_Date stays null.
+
+**Device Invoice (spec BHJ 2026.12.18, read 2026-12-31; not built yet)** — the annual inspection fees. The spec's text is in red. Source: the `Payments_by_Serial` tab of the `Annual_Fee_Payments_by_Serial` workbook, joined to `payment` by invoice number for some fields. **One Invoice and one Payment per invoice number, with one InvoiceLine per elevator** on it, since a payment can cover several elevators (spec example: invoice 958205 covers two devices → one Payment, one Invoice, two InvoiceLines, each with its serial number in the notes).
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `Account__c` | `RECNUMB` | The owner Account created from `company` with that `recnumb` |
+| `BusinessLicenseApplication__c` | — | Not set: no BLA for these |
+| `Billing_Type__c` | `"Annual Inspection Fee"` | **Not in the dp04 picklist**, which is restricted (open, below) |
+| `DueDate__c` | `invoice_date` | From the join with `payment` by invoice number. The Service flow adds 30 days |
+| `InvoiceDate__c` | `invoice_date` | |
+| `InvoiceStatus__c` | `Paid Status` | `B` → `"Sent"`, `P` → `"Paid"`, `O` → `"Overdue"`; blank with a deposit date → `"Paid"`. The Service flow sends `"Sent"` for `O` |
+| `Legacy_Invoice_Number__c` | `invoice_no` | |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+Not set: Balance Due (formula), Total Amount (roll-up of the lines), Name (auto-number), Fee Breakdown (the spec has no sample yet; left out of the other flows too). Payments Received: the spec maps `Amount Received`, but it was a roll-up in the Service flow, so not set.
+
+Open for Device Invoice:
+- `Billing_Type__c`: dp04 has Civil Penalty, Device Renewal, Reinspection Fee, Overtime and Permit Fee (1%) (seen 2026-12-29). Use Device Renewal, or have Annual Inspection Fee added? It can't be left blank: without a BLA, the validation rule requires a Billing Type.
+- `InvoiceStatus__c`: is `"Overdue"` a valid value? And what to use when both `Paid Status` and the deposit date are blank (the end of row 230's rule was cut off).
+- An invoice number whose rows have more than one `RECNUMB`: which Account gets the Invoice?
+
+**Device Payment (spec BHJ 2026.12.02 / 12.07, read 2026-12-31; not built yet)** — one per Invoice. Everything but the amount comes only from `payment` (Current and Historical), by invoice number.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `BusinessLicenseApplication__c` | — | Not set: these invoices have no BLA. The spec's row only describes the one-Payment-per-invoice rule |
+| `Invoice__c` | the Invoice's Id | |
+| `Amount__c` | `amtreceived` | The spec lists both `amt_billed` and `amtreceived`; the Service flow uses the amount received (end of the rule was cut off) |
+| `PaymentDate__c` / `ReceiptDate__c` | `payrecdate` | The spec calls it Payment Received Date for the Receipt Date. Blank → 1/1/1900 in the Service flow |
+| `Payment_Method__c` | `check_no`, `moneyord_no` | Filled `check_no` → `"Check"`, `moneyord_no` → `"Money Order"`. The spec says only these two are used; the Service rule also handles `cashrecpt_no` and `credit_card`, so reuse it |
+| `Payment_Status__c` | `Paid Status` | `P` → `"Completed"`, `O` → `"Sent"`, as in the Service flow. The spec says `"Paid"` for `P` |
+| `ReferenceNumber__c` | `check_no` / `moneyord_no` / `cashrecpt_no` | The number for the method above; none for a credit card |
+| `Notes__c` | `location`, `deposit_voucher`, `deposit_date`, `delinquent`, `ltr_printed_date`, `not_billed` | One `Label: value` line each: Location, Deposit Voucher, Deposit Date, Delinquent, Printed Date, Not Billed. The first five match the Service flow; **Not Billed is new** |
+
+Name is an auto-number.
+
+Open for Device Payment:
+- `Paid Status` `B` (billed) or blank: create a Payment? The spec covers only `P` and `O`. The Service flow creates one for every row, with status `"Sent"`.
+- An invoice number on more than one `payment` row (for example Current and Historical): which one supplies the values?
+
+**Device InvoiceLine (spec BHJ 2026.09.14 / 10.15 / 12.07, read 2026-12-31; not built yet)** — one per `Payments_by_Serial` row, so one per elevator on the invoice.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `Invoice__c` | the Id of the Invoice with that `invoice_no` | |
+| `Quantity__c` | `1` | |
+| `LineType__c` | `"Base Fee"` | |
+| `ProrateFactor__c` | `100` | |
+| `UnitPrice__c` | `Allocated amount` | **Differs from the spec's Unit Price row**, which says `payment.amt_billed`. That is the whole invoice's amount, so an invoice with two elevators would be billed twice over. The spec's Amount row does use `Allocated amount` |
+| `Notes__c` | `"Invoice line payment for Invoice <invoice_no> and Serial Number <serial_no>"` | |
+
+Not set: Name (auto-number), Net Amount (formula), Amount (assumed calculated from the unit price, as in the Service flow), Reference Number (`ReferenceNumber__c` doesn't exist on InvoiceLine in dp04; it's on the Payment).
+
+Open for Device InvoiceLine:
+- Confirm `UnitPrice__c` = `Allocated amount`.
+- Is `Allocated amount` a share of the amount billed or the amount received? If received, an unpaid or part-paid invoice would show too small a total and no balance due.
+
+InvoiceLine is the last object in the part of the tab read so far (through row 275).
+
 **Open**: columns of the three new sources, CSV file names, Salesforce objects and field mapping, log key (`serial_no` proposed), row filter. Each source read gets a File Move in this flow's Cleanup.
 
 ### Open items
