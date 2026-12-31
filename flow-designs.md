@@ -3785,9 +3785,27 @@ Not set (spec): Federal Tax ID, DBA Name, Business Entity Type, NAICS Code, Sic 
 
 Open for Account:
 - Is Individual a Person Account? Those take a first and last name instead of `Name`, and come with their own Contact.
-- A company can be in both flows. If `ElevatorServiceCompanyFlow` already created an Account with this `recnumb`, reuse it or create a second one?
+- Bobby to confirm: reuse the Account for the five companies that are in both flows (below).
 - What RECON is: a file or table of its own, or log entries with a "Skipped" status.
 - Where the "has an elevator" and duplicate checks run: the Access export, or this flow.
+
+**Companies in both flows (Access query, 2026-12-31)**: five active `comp_lic` companies also have rows in `elevator` under the same `recnumb`. All are `Current`.
+
+| `recnumb` | `co_license_no` | Service company | Elevator rows |
+|---|---|---|---|
+| 9201526 | 75 | ABOVE AND BEYOND ELEVATOR, INC | 2 |
+| 9200469 | 57 | ACCESS ELEVATOR AND LIFT, LLC | 1 |
+| 8990834 | 62 | HOME HEALTHSMITH, LLC | 1 |
+| 9200349 | 63 | INDEPENDENT ELEVATOR CO., LLC | 1 |
+| 8588 | 66 | SAFWAY SERVICES, LLC | 2 |
+
+`elevator.name` is blank on these rows, so the names haven't been compared yet; check `comp_lic.name` against `company.name` for the five.
+
+Proposed rule (pending Bobby's OK): **reuse the Account**.
+- Before creating an Account, look for an existing one with this `AccountNumber`.
+- If found, use its Id and skip the Account, Account Status, company Locations, Addresses and Party Addresses, and Contact. The Service flow already created them.
+- Still create the elevator Locations, Vertical Device objects, Invoices, InvoiceLines and Payments.
+- Run `ElevatorServiceCompanyFlow` first at cutover. If the device flow ran first, the Service flow would need the same check.
 
 **Account Status (spec BHJ 2026.12.02 / 12.07, read 2026-12-31; not built yet)** — one `Account_Status__c` per Account created.
 
