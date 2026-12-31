@@ -3759,6 +3759,117 @@ Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFl
 
 **Export scope (user, 2026-12-20)**: the Access table `CompanyExportCandidates` scopes this flow's exports. It is separate from `CompLicExportCandidates`, which is for `ElevatorServiceCompanyFlow`; see "Export scope" in that flow's invoice section for the columns and the `IsExported`/`IsComplete` values. Same columns except **no `status` column** (user, 2026-12-21): `recnumb`, `name`, `SourceFileType`, `IsExported`, `IsComplete`.
 
+Hidden rows on the "Elevator Device" tab are ignored (user, 2026-12-31).
+
+**Account (spec BHJ 2026.12.02 / 12.07, "Elevator Device" tab, read 2026-12-31; not designed or built yet)**
+
+Rules:
+- One Account per `company` row (Current, Historical and Private `SourceFileType`), and **only when its `recnumb` has at least one row in `elevator`**. About 4,300 companies are in scope (Tab 1, "Companies With Elevators", of the Company Elevator CompLic Analysis workbook; reference only).
+- `recnumb` should be unique. If it isn't, write to RECON. When the same `recnumb` is on a Current and a Historical row, convert the Current one and write the Historical one to RECON.
+- One Contact per Account as well (own section to follow).
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `RecordTypeId` | `SourceFileType` | Current / Historical → Business Account (`Business_Account`, as in the Service flow); otherwise (Private) → Individual (`DeveloperName` to confirm) |
+| `Name` | `company.name` | |
+| `AccountNumber` | `company.recnumb` | "Legacy Account Number" in the spec; same field as the Service flow |
+| `BillingStreet` | `company.add1` + `add2` | Concatenate when `add2` has a value, as in the Service flow |
+| `BillingCity` | `company.city` | |
+| `BillingStateCode` | `company.state` | Upper-cased, as in the Service flow |
+| `BillingPostalCode` | `company.zip` | `padZip`, as in the Service flow |
+| `Phone` | `company.phone` | Some rows have no area code |
+| `Fax` | `company.fax` | New: the Service flow's Account doesn't set it. Standard field name assumed |
+| `Preferred_Method_of_Comm__c`, `Conversion_Identifier__c`, `OwnerId` | `"Mail"`, `"R3-Conversion"`, `vars.ownerId` | Not in the spec rows read; assumed the same as the Service flow |
+
+Not set (spec): Federal Tax ID, DBA Name, Business Entity Type, NAICS Code, Sic Desc.
+
+Open for Account:
+- Is Individual a Person Account? Those take a first and last name instead of `Name`, and come with their own Contact.
+- A company can be in both flows. If `ElevatorServiceCompanyFlow` already created an Account with this `recnumb`, reuse it or create a second one?
+- What RECON is: a file or table of its own, or log entries with a "Skipped" status.
+- Where the "has an elevator" and duplicate checks run: the Access export, or this flow.
+
+**Account Status (spec BHJ 2026.12.02 / 12.07, read 2026-12-31; not built yet)** — one `Account_Status__c` per Account created.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `Account__c` | the new Account's Id | |
+| `Effective_Date__c` | the load date | No usable source field; the spec says conversion date or date created. The Service flow uses `date_first_issued` |
+| `Status__c` | `SourceFileType` | Current and Private → `"Active"`; Historical → `"Inactive"`. The Service flow always sends `"Active"`, so check `"Inactive"` is a valid picklist value |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+End Date stays null. Account Status Name (`AS-{000000}`) isn't set: assumed to be an auto-number, as in the Service flow.
+
+**Location (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — from `company.add1` / `add2`, one or two per Account.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `LocationType` | `"Business Site"` | |
+| `Name` | `"Mailing"` / `"Physical Location"` | |
+| `Description` | Mailing: `"Elevator Mailing Address for Company License NN"`; Physical: `"Company License Physical Location Address for Company License NN"` | The spec says NN = `co_license_no`, but lists `recnumb` as the source, and `company` has no `co_license_no` (open, below) |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+Location Level: the spec says default to 1. The Service flow doesn't set it; assumed the same here.
+
+Which Locations to create, from the spec's comments:
+
+| `add1` / `add2` | Spec | Service flow today |
+|---|---|---|
+| Neither has a PO Box | Mailing only, both lines joined | Mailing **and** Physical, same address |
+| One line filled, and it's a PO Box | Mailing only | Mailing only |
+| Both filled, one is a PO Box | Mailing (PO Box line) and Physical (other line) | the same |
+
+Open for Account Status and Location:
+- When neither line has a PO Box, follow the spec (Mailing only) or the Service flow (Mailing and Physical, the rule since 2026-08-04)?
+- NN in the Description: use `recnumb`? "Company License" would then be the wrong wording.
+
+**Address (spec BHJ 2026.12.02 / 12.07, read 2026-12-31; not built yet)** — one per Location, same object and fields as the Service flow (`transform-address-elevator-comp-lic.dwl`). The spec's comment repeats the PO Box rules in the Location table above, so its open question applies here too.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `LocationType` | `"Business Site"` | The spec's Location Type row says Mailing / Physical Location; as in the Service flow, that goes in `AddressType` |
+| `AddressType` | `"Mailing"` / `"Physical"` | The picklist doesn't accept `"Physical Location"` |
+| `ParentId` | the Location's Id | |
+| `Street` | `company.add1` + `add2` | `streetFor`: both lines joined when neither is a PO Box, otherwise the PO Box line for Mailing and the other line for Physical |
+| `City` | `company.city` | |
+| `StateCode` | `company.state` | Upper-cased, as in the Service flow |
+| `PostalCode` | `company.zip` | `padZip`, as in the Service flow |
+| `Country` | `"United States"` | The spec says default Country Code to US; this is how the Service flow sets it |
+
+The spec's "join by RECNUMB, write to RECON if not possible" doesn't apply: `company` is this flow's main source, so there's nothing to join.
+
+**Party Address (spec BHJ 2026.12.07, read 2026-12-31; not built yet)** — one per Address, same fields as the Service flow (`transform-partyaddress-elevator-comp-lic.dwl`).
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `PartyId__c` | the Account's Id | |
+| `AddressId__c` | the Address's Id | |
+| `Address_Type__c` | `"Mailing"` / `"Physical"` | The spec says Physical Location; the picklist only accepts `"Physical"` |
+| `Effective_From__c` | open | The spec says `company.date_first_issued`, but `company` has no such column (it's on `comp_lic`). Load date suggested, as for Account Status |
+| `Is_Primary__c` | true for Mailing | Not in the spec; same as the Service flow |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+Effective To stays null; Name is an auto-number.
+
+**Contact (spec BHJ 2026.12.02 / 12.07, read 2026-12-31; not built yet)** — one per Account, from `company.respparty`, as in the Service flow (`transform-contact-elevator-comp-lic.dwl`) except for `Title`.
+
+| Salesforce field | Source | Spec rule / notes |
+|---|---|---|
+| `FirstName` / `MiddleName` / `LastName` | `company.respparty` | `parseName` (written FIRST LAST in the Service data; check it holds for these rows) |
+| `Email` | `company.email` | `cleanEmail` |
+| `Phone` / `Fax` | `company.phone` / `company.fax` | |
+| `Title` | `"Elevator Device Owner"` | The Service flow uses `"Elevator Service"` |
+| `TitleType` | `"Other"` | Left out of the Service flow: invalid-field error in dp04. Setting field-level security fixed the same kind of error for `ESC_License_SubType__c` (2026-12-30), so try that |
+| `AccountId` | the Account's Id | |
+| Is Primary | Yes | Not set in the Service flow; API name to confirm |
+| `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
+
+Open for Party Address and Contact:
+- `Effective_From__c`: load date, or leave blank?
+- A blank `respparty`: skip the Contact and log it, as in the Service flow?
+- The API name of Is Primary on Contact.
+- Private companies: if Individual is a Person Account, it already has its own Contact, so this one may not be needed.
+
 **Open**: columns of the three new sources, CSV file names, Salesforce objects and field mapping, log key (`serial_no` proposed), row filter. Each source read gets a File Move in this flow's Cleanup.
 
 ### Open items
