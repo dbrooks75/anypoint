@@ -3765,7 +3765,7 @@ Hidden rows on the "Elevator Device" tab are ignored (user, 2026-12-31).
 
 Rules:
 - One Account per `company` row (Current, Historical and Private `SourceFileType`), and **only when its `recnumb` has at least one row in `elevator`**. About 4,300 companies are in scope (Tab 1, "Companies With Elevators", of the Company Elevator CompLic Analysis workbook; reference only).
-- `recnumb` should be unique. If it isn't, write to RECON. When the same `recnumb` is on a Current and a Historical row, convert the Current one and write the Historical one to RECON.
+- Spec: `recnumb` should be unique. If it isn't, write to RECON. When the same `recnumb` is on a Current and a Historical row, convert the Current one and write the Historical one to RECON. **The data doesn't fit this rule**: see "Matching elevators to companies" below.
 - One Contact per Account as well (own section to follow).
 
 | Salesforce field | Source | Spec rule / notes |
@@ -3785,24 +3785,47 @@ Not set (spec): Federal Tax ID, DBA Name, Business Entity Type, NAICS Code, Sic 
 
 Open for Account:
 - Is Individual a Person Account? Those take a first and last name instead of `Name`, and come with their own Contact.
-- Bobby to confirm: reuse the Account for the five companies that are in both flows (below).
+- Bobby to confirm: the matching rule, the shared numbers, the elevators with no company, and Account reuse (all below).
 - What RECON is: a file or table of its own, or log entries with a "Skipped" status.
 - Where the "has an elevator" and duplicate checks run: the Access export, or this flow.
 
-**Companies in both flows (Access query, 2026-12-31)**: five active `comp_lic` companies also have rows in `elevator` under the same `recnumb`. All are `Current`.
+**Matching elevators to companies (Access queries, 2026-12-31 and 2027-01-01)**: `recnumb` alone doesn't identify an owner, and `recnumb` + `SourceFileType` alone misses many.
 
-| `recnumb` | `co_license_no` | Service company | Elevator rows |
+- **Shared numbers**: 38 `recnumb` values that have elevators are on both a Current and a Historical `company` row with different names. In the 31 seen, nearly all are clearly different owners (e.g. 9200323: BAYSIDE YMCA / RUSSELL DACOSTA RESIDENCE). The spec's RECON rule would leave out the Historical owners.
+- **No company row with the same `recnumb` + `SourceFileType`**: 877 `recnumb`/`SourceFileType` pairs in `elevator`. Where those elevators' `recnumb` is found instead:
+
+| `elevator` file | `company` file | Elevator rows |
+|---|---|---|
+| Historical | Current | 879 |
+| Private | Current | 373 |
+| Historical | Private | 16 |
+| Historical | none | 33 |
+
+An elevator whose number is in two other files would be counted twice. Every Current elevator has a Current company.
+
+Proposed rule (pending Bobby's OK):
+1. Match on `recnumb` + `SourceFileType`.
+2. If there's no match and exactly one `company` row has that `recnumb`, use it. A wrong owner can't be detected here, since numbers are sometimes shared.
+3. Otherwise, write it to RECON.
+
+"Has an elevator" in the Account rule means at least one elevator matches the company row by this rule.
+
+Questions for Bobby:
+- Can an elevator use the company with the same number in another file (step 2)?
+- When a number has different owners in Current and Historical, can both be converted?
+- What should happen to the 33 elevators with no company?
+
+**Companies in both flows**: `recnumb` alone suggested five active `comp_lic` companies, but by the rule above only these own elevators:
+
+| `recnumb` | `co_license_no` | Company | Elevators |
 |---|---|---|---|
-| 9201526 | 75 | ABOVE AND BEYOND ELEVATOR, INC | 2 |
-| 9200469 | 57 | ACCESS ELEVATOR AND LIFT, LLC | 1 |
-| 8990834 | 62 | HOME HEALTHSMITH, LLC | 1 |
-| 9200349 | 63 | INDEPENDENT ELEVATOR CO., LLC | 1 |
-| 8588 | 66 | SAFWAY SERVICES, LLC | 2 |
+| 8588 | 66 | BRAND/SAFWAY SERVICES LLC (`comp_lic`: SAFWAY SERVICES, LLC) | 2 Current |
+| 8990834 | 62 | HOME HEALTHSMITH LLC | 1 Private, only through step 2 |
 
-`elevator.name` is blank on these rows, so the names haven't been compared yet; check `comp_lic.name` against `company.name` for the five.
+The other three (9201526, 9200469, 9200349) share their number with a Historical homeowner, who owns the elevators.
 
-Proposed rule (pending Bobby's OK): **reuse the Account**.
-- Before creating an Account, look for an existing one with this `AccountNumber`.
+Proposed rule (pending Bobby's OK): **reuse the Account, for Current `company` rows only**.
+- Look up existing Accounts by `AccountNumber` **once, before the main For Each**. Historical and Private rows never use the lookup, and doing it up front keeps it from finding a Historical Account this run just created with the same number.
 - If found, use its Id and skip the Account, Account Status, company Locations, Addresses and Party Addresses, and Contact. The Service flow already created them.
 - Still create the elevator Locations, Vertical Device objects, Invoices, InvoiceLines and Payments.
 - Run `ElevatorServiceCompanyFlow` first at cutover. If the device flow ran first, the Service flow would need the same check.
