@@ -3748,8 +3748,25 @@ Next Elevator flow file after `ElevatorServiceCompanyFlow` (formerly `ElevatorFl
 | `company` | Access table `company_raw`, exported to `company.csv`. Definition confirmed 2026-12-14: the 14 import columns in the same order plus `SourceFileType`, all Short Text |
 | `elevator` | Access table `elevator_Raw`, exported to `elevator.csv`. Definition confirmed 2026-12-15: the 72 import columns in the same order plus `SourceFileType`, all Short Text |
 | `Elevator_Distinct_Locations` | New Access table, not yet defined |
-| `Annual_Fee_Payments_by_Serial` | New Access table, not yet defined |
+| `Annual_Fee_Payments_by_Serial` | New Access table, from the `Payments_by_Serial` sheet of `*Annual_Fee_Payments_by_Serial*.xlsx` (v4 read 2027-01-01: 62,950 rows, 25 columns). All Short Text (user, 2027-01-01). Setup SQL in `access/import-sources-setup.sql`. Columns below |
 | Company Elevator CompLic Analysis | New spreadsheet, not yet defined |
+
+**`Annual_Fee_Payments_by_Serial` columns, in order**: `serial_no`, `recnumb`, `key` (`serial_no|recnumb`), `invoice_no`, `invoice_date`, `Year`, `insp_date`, `building`, `classification`, `Fee tier`, `Annual fee`, `Years billed`, `Late fee`, `Allocated amount`, `Invoice amt_billed`, `Invoice amt_received`, `Paid portion`, `Match method`, `Status`, `location (comment)`, `Device type`, `Tier check`, `Rate basis`, `Date check`, `Units basis`.
+- One row per elevator per invoice. The two `Invoice amt_` columns are whole-invoice amounts, repeated on each of its rows; `Allocated amount` is this elevator's share of the amount billed (late fee included), `Paid portion` its share of the amount received.
+- No `SourceFileType`: rows match an elevator on `serial_no` + `recnumb`.
+- Each import logs 19 type conversion errors, all on `Year`: a formula that returns empty text when `invoice_date` is blank. Harmless, the flow doesn't use `Year`. `ConversionLog` shows `Warning` for this source because of them.
+- Those 19 rows (16 invoices, all `LATE FEE (linked)`, $20 billed and received) have **no invoice date**, and `payment.invoice_date` is blank too. Each has one `payment` row with a `payrecdate` (Nov 1997 to Sep 1998).
+- On 15 invoices `Allocated amount` adds up to 1 to 3 cents more or less than `Invoice amt_billed` (e.g. 916736: 3 × 6.67 = 20.01 for 20). Every other invoice adds up exactly.
+- `Status` values (2027-01-02), 62,950 rows in all, so the whole sheet imported:
+
+| `Status` | Rows | Allocated |
+|---|---|---|
+| `RECONCILED` | 43,021 | 4,980,500.02 |
+| `RECONCILED (inferred)` | 17,677 | 1,882,580.00 |
+| `RECONCILED (tier overri…` (cut off on screen) | 1,558 | 133,272.03 |
+| `LATE FEE (linked)` | 694 | 10,768.05 |
+
+  Proposed: load all four (pending Bobby's OK on the inferred rows, where the elevator was worked out from the fee rather than named on the invoice).
 
 **Naming (2026-12-14)**: `ElevatorServiceCompanyFlow` sub-flows end in `ElevatorServiceCo` (renamed from the `…CompLic` suffix; `ElevatorMatchCompanyCompLic` became `MatchCompanyElevatorServiceCo`, and `AddInvoicesElevatorCompLic` became the singular `AddInvoiceElevatorServiceCo` to match Studio). `ElevatorDeviceFlow` sub-flows end in `ElevatorDevice` (e.g. `CleanupElevatorDevice`). **Service vs Permit (user, 2026-12-22)**: service companies get two sets of BLAs, each with its own Invoices, InvoiceLines and Payments. The existing BLA and Invoice design is the **Service** set, its sub-flows renamed `AddBLAElevatorServiceCoService` and `AddInvoiceElevatorServiceCoService`; the **Permit** set will be `AddBLAElevatorServiceCoPermit` and `AddInvoiceElevatorServiceCoPermit` (not yet designed). Transform file names are unchanged. Transform file names and the `LoadReadyFlagCompLic.csv` trigger keep their names.
 
@@ -4048,8 +4065,8 @@ End_Date stays null.
 | `Account__c` | `RECNUMB` | The owner Account created from `company` with that `recnumb` |
 | `BusinessLicenseApplication__c` | — | Not set: no BLA for these |
 | `Billing_Type__c` | `"Annual Inspection Fee"` | **Not in the dp04 picklist**, which is restricted (open, below) |
-| `DueDate__c` | `invoice_date` | From the join with `payment` by invoice number. The Service flow adds 30 days |
-| `InvoiceDate__c` | `invoice_date` | |
+| `DueDate__c` | `invoice_date`; blank → `payrecdate` | From the join with `payment` by invoice number. The Service flow adds 30 days. The fallback is proposed (16 invoices) |
+| `InvoiceDate__c` | `invoice_date`; blank → `payrecdate` | Same proposed fallback |
 | `InvoiceStatus__c` | `Paid Status` | `B` → `"Sent"`, `P` → `"Paid"`, `O` → `"Overdue"`; blank with a deposit date → `"Paid"`. The Service flow sends `"Sent"` for `O` |
 | `Legacy_Invoice_Number__c` | `invoice_no` | |
 | `OwnerId` | `vars.ownerId` | Not in the spec rows; same as the Service flow |
@@ -4095,7 +4112,9 @@ Not set: Name (auto-number), Net Amount (formula), Amount (assumed calculated fr
 
 Open for Device InvoiceLine:
 - Confirm `UnitPrice__c` = `Allocated amount`.
-- Is `Allocated amount` a share of the amount billed or the amount received? If received, an unpaid or part-paid invoice would show too small a total and no balance due.
+- Rounding (proposed): the last line of each invoice gets `Invoice amt_billed` minus the other lines, so the total always equals the amount billed.
+- Answered (2027-01-01): `Allocated amount` is a share of the amount **billed** (invoice 961209: billed 384, received 0, allocated 72, paid portion 0), so unpaid invoices keep their balance due.
+- `Allocated amount` includes the late fee (e.g. invoice 961345: 120 + 144 = 264). One line for the total, or a separate late fee line as in the Service flow?
 
 InvoiceLine is the last object in the part of the tab read so far (through row 275).
 

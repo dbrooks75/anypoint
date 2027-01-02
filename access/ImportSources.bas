@@ -14,7 +14,7 @@ Public Sub ImportAllFiles()
   On Error GoTo ErrorHandler
   strRunId = Format(Now, "yyyymmdd_hhnnss")
   Set rs = CurrentDb.OpenRecordset( _
-      "SELECT SourcePath, FileName, DestTable, SourceType, SheetName FROM ImportFileList", dbOpenSnapshot)
+      "SELECT SourcePath, FileName, DestTable, SourceType, SheetName FROM ImportFileList WHERE IsActive <> 0", dbOpenSnapshot)
 
   Do While Not rs.EOF
     strPath = Nz(rs!SourcePath, "")

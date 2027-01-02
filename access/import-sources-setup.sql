@@ -46,7 +46,40 @@ VALUES ("C:\Users\andrew.3196434\OneDrive - Infosys Limited\Documents\Source Dat
 INSERT INTO ImportFileList (SourcePath, FileName, DestTable, SourceType, SheetName)
 VALUES ("C:\Users\andrew.3196434\OneDrive - Infosys Limited\Documents\Source Data\Elevator\", "*Elevator_Distinct_Locations*.xlsx", "ElevatorLocationMap", "Excel", "Elevator_Location_Map");
 
--- 4. Check: should list the 7 Excel rows
+-- 3b. Elevator Device flow (2027-01-01): annual fee payments, one row per elevator per invoice.
+-- Create the table first; the field names must match the sheet's headers.
+CREATE TABLE Annual_Fee_Payments_by_Serial (
+    [serial_no] TEXT(50),
+    [recnumb] TEXT(50),
+    [key] TEXT(100),
+    [invoice_no] TEXT(50),
+    [invoice_date] TEXT(50),
+    [Year] TEXT(10),
+    [insp_date] TEXT(50),
+    [building] TEXT(255),
+    [classification] TEXT(50),
+    [Fee tier] TEXT(50),
+    [Annual fee] TEXT(50),
+    [Years billed] TEXT(50),
+    [Late fee] TEXT(50),
+    [Allocated amount] TEXT(50),
+    [Invoice amt_billed] TEXT(50),
+    [Invoice amt_received] TEXT(50),
+    [Paid portion] TEXT(50),
+    [Match method] TEXT(255),
+    [Status] TEXT(100),
+    [location (comment)] TEXT(255),
+    [Device type] TEXT(100),
+    [Tier check] TEXT(255),
+    [Rate basis] TEXT(255),
+    [Date check] TEXT(255),
+    [Units basis] TEXT(255)
+);
+
+INSERT INTO ImportFileList (SourcePath, FileName, DestTable, SourceType, SheetName)
+VALUES ("C:\Users\andrew.3196434\OneDrive - Infosys Limited\Documents\Source Data\Elevator\", "*Annual_Fee_Payments_by_Serial*.xlsx", "Annual_Fee_Payments_by_Serial", "Excel", "Payments_by_Serial");
+
+-- 4. Check: should list the 8 Excel rows
 SELECT * FROM ImportFileList WHERE SourceType = "Excel";
 
 -- After a run: anything that failed or had warnings
